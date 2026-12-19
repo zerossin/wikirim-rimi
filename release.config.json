@@ -1,0 +1,31 @@
+{
+  "adapter": "electron",
+  "app": {
+    "appId": "io.github.zerossin.companion.wikirim",
+    "productName": "리미 데스크톱",
+    "executableName": "companion-wikirim",
+    "updateFeed": null
+  },
+  "version": "apps/wikirim/package.json",
+  "targets": {
+    "win32": ["x64"],
+    "linux": ["x64"],
+    "darwin": ["x64", "arm64"]
+  },
+  "electron": {
+    "version": "45.0.0",
+    "artifactName": "companion-wikirim-${version}-${os}-${arch}.${ext}",
+    "files": ["main.mjs", "index.html", "style.css", "release.json", "package.json", "mcp.mjs", "preload.cjs", "renderer/**/*"],
+    "modules": "node_modules",
+    "nsis": { "oneClick": false, "createDesktopShortcut": true, "createStartMenuShortcut": true, "perMachine": false, "deleteAppDataOnUninstall": false, "runAfterFinish": true },
+    "platforms": {
+      "win": { "targets": ["nsis"] },
+      "linux": { "targets": ["AppImage"], "category": "Office", "maintainer": "Rimi Desktop contributors" },
+      "mac": { "targets": ["dmg", "zip"], "category": "public.app-category.productivity" }
+    }
+  },
+  "publish": {
+    "provider": "github-release",
+    "secrets": ["GH_TOKEN"]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "workspaces": {
+    ".": {
+      "paths": { "../../packages/core/dist/*": ["./packages/core/src/*"] },
+      "entry": ["scripts/structure.mjs", "scripts/packaging/windows.mjs", "scripts/run-tests.mjs", "scripts/check-boundaries.mjs", "tests/**/*.test.mjs", "tests/c0/consumer.ts", "*.config.{mjs,cjs}"],
+      "project": ["scripts/**/*.mjs", "tests/**/*.{ts,mjs}", "*.config.{mjs,cjs}"]
+    },
+    "packages/core": {
+      "entry": ["src/index.ts", "src/electron/index.ts", "src/electron/preload.cts", "src/react/index.ts"],
+      "project": ["src/**/*.{ts,tsx,cts}"]
+    },
+    "packages/local-mcp": { "entry": ["src/main.ts", "build.mjs"], "project": ["src/**/*.ts", "build.mjs"] },
+    "apps/*": { "entry": ["src/main.ts", "src/mcp/node.ts", "src/preload.ts", "src/renderer/main.tsx", "build.mjs"], "project": ["src/**/*.{ts,tsx}", "build.mjs"] }
+  }
+}

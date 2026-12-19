@@ -1,0 +1,22 @@
+{
+  "clientInfo": { "name": "companion_runtime_test", "title": "Companion 런타임 시험", "version": "0.0.0" },
+  "tool": {
+    "type": "function",
+    "name": "lookup_fixture",
+    "description": "합성 문서 식별자를 조회한다.",
+    "inputSchema": {
+      "type": "object",
+      "properties": { "documentId": { "type": "string" } },
+      "required": ["documentId"],
+      "additionalProperties": false
+    },
+    "deferLoading": false
+  },
+  "arguments": { "documentId": "synthetic-document-001" },
+  "toolResult": { "contentItems": [{ "type": "inputText", "text": "합성 조회 결과" }], "success": true },
+  "firstInput": "합성 문서를 조회해 주세요.",
+  "interruptInput": "중단 시험을 시작합니다.",
+  "resumeInput": "재시작 뒤 합성 문서를 다시 조회해 주세요.",
+  "answer": "합성 응답입니다.",
+  "interruptDelta": "중단 전 합성 조각"
+}

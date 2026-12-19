@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {"types":["node","react","@webgpu/types"],
+    "rootDir": "src",
+    "outDir": "dist",
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true
+  },
+  "include": ["src/**/*.tsx", "src/**/*.ts", "src/**/*.cts"]
+}

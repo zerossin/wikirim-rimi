@@ -1,0 +1,19 @@
+{
+  "name": "@companion/wikirim",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "npm run build --workspace @companion/core && npm run build && electron dist/main.js"
+  },
+  "dependencies": {
+    "@companion/core": "0.0.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react-dom": "19.3.0"
+  }
+}

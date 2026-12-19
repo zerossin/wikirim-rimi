@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.base.json",
+  "include": ["packages/*/src/**/*.ts", "packages/*/src/**/*.cts", "packages/*/src/**/*.tsx", "apps/*/src/**/*.ts", "apps/*/src/**/*.tsx", "tests/c0/**/*.ts"],
+  "compilerOptions": {"types":["node","react","@webgpu/types"],
+    "noEmit": true,
+    "paths": {
+      "@companion/core": ["./packages/core/src/index.ts"],
+      "@companion/core/electron": ["./packages/core/src/electron/index.ts"],
+      "@companion/core/react": ["./packages/core/src/react/index.ts"]
+    }
+  }
+}

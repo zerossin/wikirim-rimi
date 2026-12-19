@@ -1,0 +1,10 @@
+{
+  "name": "@companion/local-mcp",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "bin": { "companion-mcp": "dist/cli.mjs" },
+  "files": ["dist/cli.mjs"],
+  "scripts": { "build": "node build.mjs" },
+  "devDependencies": { "@companion/core": "0.0.0" }
+}

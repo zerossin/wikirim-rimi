@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, mkdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { openLocalToolHost } from '@companion/core';
+import { createFixture } from '../w2/support.mjs';
+
+const run = promisify(execFile);
+test('로컬 MCP 패키지를 추출해 실행하고 같은 도구·출처·승인·회수 경계를 사용한다', { timeout: 60_000 }, async (t) => {
+  const f = await createFixture(); const directory = await mkdtemp(join(tmpdir(), 'companion-local-mcp-'));
+  const connectionFile = join(directory, 'local-mcp.json'); const unpacked = join(directory, 'unpacked');
+  let client; let host;
+  t.after(async () => { await client?.close(); await host?.close(); await f.close(); await rm(directory, { recursive: true, force: true }); });
+  await f.connect(); const scope = (await f.application.getState()).scope;
+  host = await openLocalToolHost({ connectionFile, openSession: () => f.application.openToolSession() });
+  await run(process.execPath, ['packages/local-mcp/build.mjs'], { windowsHide: true });
+  // npm의 JS 진입점으로 실행해 Windows cmd 인용과 전역 설치를 피한다.
+  const npm = process.env.npm_execpath || resolve(process.execPath, process.platform === 'win32' ? '../node_modules/npm/bin/npm-cli.js' : '../../lib/node_modules/npm/bin/npm-cli.js');
+  const packed = JSON.parse((await run(process.execPath, [npm, 'pack', '--workspace', '@companion/local-mcp', '--pack-destination', directory, '--json'], { windowsHide: true })).stdout)[0];
+  assert.deepEqual(packed.files.map((file) => file.path).sort(), ['dist/cli.mjs', 'package.json']);
+  await mkdir(unpacked); await run('tar', ['-xzf', packed.filename, '-C', 'unpacked'], { cwd: directory, windowsHide: true });
+  const manifest = JSON.parse(await readFile(join(unpacked, 'package/package.json'), 'utf8')); assert.equal(manifest.dependencies, undefined);
+  client = new Client({ name: 'companion-synthetic-client', version: '0.0.0' });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [join(unpacked, 'package/dist/cli.mjs'), '--connection', connectionFile], stderr: 'pipe' }));
+  const list = await client.listTools(); const names = list.tools.map((tool) => tool.name);
+  assert.ok(names.includes('read_document')); assert.ok(names.includes('search_world')); assert.ok(names.includes('get_memories'));
+  assert.equal(names.includes('apply_document_change'), false);
+  const call = async (name, args) => client.callTool({ name, arguments: args });
+  const read = await call('read_document', { documentId: '1', limit: 8 });
+  const value = JSON.parse(read.content[0].text); assert.equal(value.revisionId, '11'); assert.equal(value.content.length, 8); assert.equal(value.nextOffset, 8);
+  assert.equal((await call('apply_document_change', {})).isError, true);
+  const descriptor = JSON.parse(await readFile(connectionFile, 'utf8'));
+  assert.equal((await fetch(descriptor.url, { method: 'POST', body: '{}' })).status, 403);
+  assert.equal((await fetch(descriptor.url, { method: 'POST', headers: { Authorization: `Bearer ${descriptor.token}`, Origin: 'https://synthetic.invalid' }, body: '{}' })).status, 403);
+  f.server.state.excludedIds = [1]; f.advance(); await f.application.synchronize();
+  assert.equal((await call('read_document', { documentId: '1' })).isError, true);
+  await assert.rejects(client.listTools());
+  await client.close(); client = null;
+  const session = await f.application.openToolSession();
+  await f.application.newConversation('play');
+  await assert.rejects(session.list());
+  const play = await f.application.openToolSession(); const tools = await play.list();
+  assert.ok(tools.some((tool) => tool.name === 'read_document')); assert.equal(tools.some((tool) => /^(propose|apply)_/.test(tool.name)), false);
+  await host.close(); host = null; await assert.rejects(readFile(connectionFile), { code: 'ENOENT' });
+  t.diagnostic(`독립 패키지 ${packed.filename}, 도구 ${names.length}개 인식, 회수·범위 전환·쓰기·브라우저 접근 차단`);
+});
+
+test('취소를 무시하는 로컬 도구도 시간 제한으로 대기를 끝낸다', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'companion-mcp-timeout-')); const connectionFile = join(directory, 'connection.json');
+  const host = await openLocalToolHost({ connectionFile, callTimeoutMs: 10, openSession: async () => ({ list: async () => [], call: async () => new Promise(() => {}) }) });
+  t.after(async () => { await host.close(); await rm(directory, { recursive: true, force: true }); });
+  const descriptor = JSON.parse(await readFile(connectionFile, 'utf8'));
+  const post = (body) => fetch(descriptor.url, { method: 'POST', headers: { Authorization: `Bearer ${descriptor.token}` }, body: JSON.stringify(body) });
+  const opened = await (await post({ action: 'open' })).json();
+  const result = await post({ action: 'call', session: opened.session, name: 'synthetic-wait', arguments: {} });
+  assert.equal(result.status, 400);
+});

@@ -1,0 +1,61 @@
+{
+  "formatVersion": 1,
+  "version": "0.164.0",
+  "sourceCommit": "6aaac694803004a63c6f393d153c96d22521a6b9",
+  "targets": {
+    "win32-x64": {
+      "triple": "x86_64-pc-windows-msvc",
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.164.0-win32-x64.tgz",
+      "integrity": "sha512-urWPhwh9YavuoAPIkmVYKBTtd5OtGVL4Ki0Fb28dhK/Mz6Pt4LSy+gbRrZFz5+RXrw9ubvXuXDCcd8beYcWhDg==",
+      "fileCount": 47,
+      "unpackedSize": 483692160
+    },
+    "darwin-x64": {
+      "triple": "x86_64-apple-darwin",
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.164.0-darwin-x64.tgz",
+      "integrity": "sha512-lIe+udnguPGzBezkgbkj2Eaz0YqOhNXT7jja136Fj0sXfI+UKNS2icmaK14GcoRAgeVEpDTtC1ftamWBPmD1zg==",
+      "fileCount": 43,
+      "unpackedSize": 378223174
+    },
+    "darwin-arm64": {
+      "triple": "aarch64-apple-darwin",
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.164.0-darwin-arm64.tgz",
+      "integrity": "sha512-pDizgOUAtq3/k3AbUFHbaU19WpYKCja+oFpNSTLKrDQj4lTUNSDuTPJip4uQVn2/1EipQdpQrGMOQBVuI1znAA==",
+      "fileCount": 43,
+      "unpackedSize": 354454270
+    },
+    "linux-x64": {
+      "triple": "x86_64-unknown-linux-musl",
+      "url": "https://registry.npmjs.org/@openai/codex/-/codex-0.164.0-linux-x64.tgz",
+      "integrity": "sha512-XLAoaWsGOT2khzl+P4FYDPTkzAr9W0VFXFaVkqlFdkM0soa1gH/4S0wSD57Ek3HHwkirAEGz2/Mwehseh+l5Mg==",
+      "fileCount": 45,
+      "unpackedSize": 444349626,
+      "resources": [
+        {
+          "name": "bubblewrap",
+          "version": "0.11.2",
+          "license": "LGPL-2.0-or-later",
+          "path": "codex-resources/bwrap",
+          "source": "https://github.com/openai/codex/tree/6aaac694803004a63c6f393d153c96d22521a6b9/codex-rs/vendor/bubblewrap",
+          "notice": {
+            "path": "licenses/bubblewrap/COPYING",
+            "url": "https://raw.githubusercontent.com/openai/codex/6aaac694803004a63c6f393d153c96d22521a6b9/codex-rs/vendor/bubblewrap/COPYING",
+            "sha256": "b7993225104d90ddd8024fd838faf300bea5e83d91203eab98e29512acebd69c"
+          }
+        }
+      ]
+    }
+  },
+  "supplementalNotices": [
+    {
+      "path": "licenses/codex/LICENSE",
+      "url": "https://raw.githubusercontent.com/openai/codex/6aaac694803004a63c6f393d153c96d22521a6b9/LICENSE",
+      "sha256": "d17f227e4df5da1600391338865ce0f3055211760a36688f816941d58232d8dc"
+    },
+    {
+      "path": "licenses/codex/NOTICE",
+      "url": "https://raw.githubusercontent.com/openai/codex/6aaac694803004a63c6f393d153c96d22521a6b9/NOTICE",
+      "sha256": "9d71575ecfd9a843fc1677b0efb08053c6ba9fd686a0de1a6f5382fd3c220915"
+    }
+  ]
+}

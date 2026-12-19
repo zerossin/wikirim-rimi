@@ -1,0 +1,11 @@
+{
+  "dependency-cruiser/no-cycles": 0,
+  "dependency-cruiser/core-no-apps": 0,
+  "dependency-cruiser/apps-public-core-only": 0,
+  "dependency-cruiser/apps-no-core-internals": 0,
+  "dependency-cruiser/no-unresolved": 0,
+  "knip/files": 0,
+  "knip/exports": 0,
+  "knip/types": 0,
+  "sonarjs/cognitive-complexity": 1
+}

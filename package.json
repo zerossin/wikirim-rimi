@@ -1,0 +1,57 @@
+{
+  "name": "companion",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "npm@10.9.9",
+  "engines": {
+    "node": ">=22.14.0",
+    "npm": ">=10"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "pack:rimi-ui": "npm run build && node scripts/pack-rimi-ui.mjs",
+    "mcp:build": "npm run build && npm run build --workspace @companion/local-mcp",
+    "mcp:pack": "npm run mcp:build && node -e \"require('node:fs').mkdirSync('out', { recursive: true })\" && npm pack --workspace @companion/local-mcp --pack-destination out",
+    "package:plan": "node scripts/packaging/package.mjs plan",
+    "package:publish": "node scripts/packaging/package.mjs publish",
+    "release:windows": "bash scripts/packaging/release-windows.sh",
+    "package:win": "node scripts/packaging/package.mjs --os win",
+    "package:linux": "node scripts/packaging/package.mjs --os linux",
+    "package:mac": "node scripts/packaging/package.mjs --os mac",
+    "package:verify": "node scripts/packaging/verify.mjs",
+    "build": "npm run build --workspace @companion/core",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check": "npm run typecheck && npm run check:boundaries && npm run structure",
+    "test:c0": "npm run build && node --test tests/c0/*.test.mjs",
+    "test:electron": "node scripts/run-tests.mjs tests/electron/ipc.test.mjs tests/electron/secrets.test.mjs tests/electron/window.test.mjs",
+    "test:acceptance": "node scripts/run-tests.mjs tests/acceptance/product.test.mjs tests/acceptance/screens.test.mjs tests/acceptance/external.test.mjs",
+    "test": "node scripts/run-tests.mjs",
+    "test:changed": "node scripts/run-tests.mjs --changed",
+    "structure": "node scripts/structure.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/node": "22.20.5",
+    "@types/react": "19.3.0",
+    "@types/semver": "7.7.1",
+    "@types/three": "0.180.0",
+    "@typescript-eslint/parser": "8.72.0",
+    "dependency-cruiser": "18.7.0",
+    "electron": "45.0.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "eslint": "9.39.5",
+    "eslint-plugin-sonarjs": "4.2.2",
+    "js-yaml": "4.3.2",
+    "knip": "6.43.0",
+    "playwright": "1.64.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3"
+  }
+}

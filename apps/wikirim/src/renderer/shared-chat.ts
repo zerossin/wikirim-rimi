@@ -186,7 +186,7 @@ export function SharedChat({
   useEffect(() => {
     let active = true;
     const refresh = async () => {
-      if (busy || document.hidden) return;
+      if (busy) return;
       const ticket = generation.current;
       try {
         const next = await bridge.sharedChat(
@@ -495,7 +495,7 @@ function useDesktopRelay(
   report: (message: string) => void,
 ) {
   const [selected, setSelected] = useState('');
-  const choice = personal?.models.find((m) => m.id === selected);
+  const choice = personal?.webRelay ? personal.models.find((m) => m.id === selected) : undefined;
   useEffect(() => {
     if (!choice) return;
     let running = true;
@@ -527,18 +527,18 @@ function useDesktopRelay(
   ]);
   const stop = () => setSelected('');
   const enabled =
-    source.serverId === 'http://localhost:18135' && personal?.models.length;
+    personal?.webRelay && personal.models.length;
   return {
     stop,
     control: enabled
       ? h(
           'section',
           null,
-          h('h3', null, h(Monitor, { size: 17 }), '이 위키에서 웹 연결'),
+          h('h3', null, h(Monitor, { size: 17 }), '웹·모바일 연결'),
           h(
             'p',
             null,
-            '앱에서 이 위키를 열어 둔 동안 내 웹·모바일 요청에 ChatGPT 구독 한도를 사용해요.',
+            '모델을 선택하면 이 위키를 열어 둔 동안 같은 계정의 웹·모바일 질문을 이 PC에서 처리해요. 위키림 패스가 필요해요.',
           ),
           h(RimiModelPicker, {
             emptyLabel: '웹 연결 꺼짐',

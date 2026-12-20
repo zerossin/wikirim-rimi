@@ -73,7 +73,7 @@ export interface WikirimBridge {
   logoutAi(): Promise<void>;
   selectWorld(rootId: string, viewId: string): Promise<void>;
   relay(source:SourceScope,session:string,model:string,label:string):Promise<void>;
-  personalSettings(source:SourceScope,action:string,value:string):Promise<{api:boolean;plan:boolean;linked:boolean;email?:string|undefined;unconfirmed?:boolean;models:{id:string;label:string}[];memory:boolean}>;
+  personalSettings(source:SourceScope,action:string,value:string):Promise<{webRelay:boolean;api:boolean;plan:boolean;linked:boolean;email?:string|undefined;unconfirmed?:boolean;models:{id:string;label:string}[];memory:boolean}>;
   sharedChat(source:SourceScope, body:object):Promise<SharedState>;
   checkUpdates():Promise<void>;
   sharedLink(source:SourceScope,kind:'document'|'change'|'slug'|'usage',id:string,revision:number):Promise<void>;

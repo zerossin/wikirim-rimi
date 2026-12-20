@@ -178,14 +178,15 @@ export class WikirimApplication {
   private personal(source:Record<string,unknown>) {
     return new PersonalModels(this.options,()=>{this.sharedWiki(source);return this.world.source!;});
   }
-  private previewRelayEnabled() {
+  private desktopRelayEnabled() {
     const url=this.connection.serverUrl;
-    return !!this.options.planHost && url === 'http://localhost:18135' && url === process.env.RIMI_F1_ORIGIN;
+    return !!this.options.planHost && (url === 'https://wikirim.com' ||
+      (url === 'http://localhost:18135' && url === process.env.RIMI_F1_ORIGIN));
   }
   private relaySession = '';
   async relay(source:Record<string,unknown>,session:string,model:string,label:string) {
     const wiki=this.sharedWiki(source);
-    if(!this.previewRelayEnabled() || !/^[a-f0-9-]{36}$/.test(session)) throw new Error();
+    if(!this.desktopRelayEnabled() || !/^[a-f0-9-]{36}$/.test(session)) throw new Error();
     const send=(payload:object)=>this.connection.request('/api/mcp/chat/'+wiki,'POST',payload,['wiki:read','wiki:chat','wiki:propose']);
     if(!model){
       if(this.relaySession===session)this.relaySession='';
@@ -205,7 +206,8 @@ export class WikirimApplication {
     } finally {end?.();}
   }
   async personalSettings(source:Record<string,unknown>,action:string,value:string) {
-    return this.personal(source).configure(action,value);
+    const settings = await this.personal(source).configure(action,value);
+    return {...settings, webRelay:this.desktopRelayEnabled()};
   }
   async sharedChat(source:Record<string,unknown>,body:Record<string,unknown>) {
     const wiki=this.sharedWiki(source);
@@ -221,7 +223,7 @@ export class WikirimApplication {
     const provider=body.action==='send' ? String(body.model ?? '') : '';
     const local=['device/openai','device/ollama','device/chatgpt'].includes(provider);
     if(local && (typeof deviceModel!=='string'||!/^[\w.:/-]{1,96}$/.test(deviceModel))) throw new Error('모델 이름을 확인하세요.');
-    if(this.previewRelayEnabled() && ['open','read'].includes(String(wire.action)))wire.desktopReady=true;
+    if(this.desktopRelayEnabled() && ['open','read'].includes(String(wire.action)))wire.desktopReady=true;
     let result=await send(wire);
     for(let round=0;result.device;round++){
       const prompt=result.device as DevicePrompt;

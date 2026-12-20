@@ -65,7 +65,7 @@ export function AccountWorkspace(props: ScreenProps & { error: string }) {
       className="wikirim-app rimi-account"
       aria-busy={busy || state.syncing}
     >
-      <details
+      {active && <details
         className="rimi-switch"
         ref={menu}
         onToggle={(e) => setChoosing(e.currentTarget.open)}
@@ -78,18 +78,9 @@ export function AccountWorkspace(props: ScreenProps & { error: string }) {
         {choosing && (
           <div className="switch-menu">
             {active && <WikiChoices {...props} />}
-            <button
-              onClick={() => {
-                if (menu.current) menu.current.open = false;
-                modal.current?.showModal();
-              }}
-            >
-              <SlidersHorizontal size={16} />
-              위키 연결 설정
-            </button>
           </div>
         )}
-      </details>
+      </details>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -98,6 +89,7 @@ export function AccountWorkspace(props: ScreenProps & { error: string }) {
       {active && state.source ? (
         <SharedChat
           key={sourceKey(state.source)}
+          openWikiSettings={() => modal.current?.showModal()}
           bridge={bridge}
           source={state.source}
         />
@@ -106,6 +98,7 @@ export function AccountWorkspace(props: ScreenProps & { error: string }) {
           <img src="./rimi.png" alt="" width={76} height={76} />
           <h1>위키 선택</h1>
           <WikiChoices {...props} />
+          <button onClick={() => modal.current?.showModal()}><SlidersHorizontal size={16} /> 위키 연결 설정</button>
           {!state.wikis.length && (
             <button
               disabled={busy}

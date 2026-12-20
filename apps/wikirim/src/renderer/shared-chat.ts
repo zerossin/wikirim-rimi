@@ -1,5 +1,8 @@
 import {
   Monitor,
+  Trees,
+  RefreshCw,
+  ExternalLink,
   ChevronRight,
   Plug,
   X,
@@ -28,7 +31,9 @@ import type { SourceScope } from '@companion/core';
 export function SharedChat({
   bridge,
   source,
+  openWikiSettings,
 }: {
+  openWikiSettings?: () => void;
   bridge: WikirimBridge;
   source: SourceScope;
 }) {
@@ -53,10 +58,11 @@ export function SharedChat({
   const [busy, setBusy] = useState(false);
   const settings = useRef<HTMLDialogElement>(null);
   const generation = useRef(0);
+  const [personalError,setPersonalError] = useState('');
   async function configure(action: string) {
     if (action === 'logout' || action === 'login') relay.stop();
     setBusy(true);
-    setError('');
+    setPersonalError('');
     try {
       const state = await bridge.personalSettings(
         source,
@@ -65,7 +71,7 @@ export function SharedChat({
       );
       setPersonal(state);
       if (state.unconfirmed)
-        setError(
+        setPersonalError(
           '이 기기에서 연결을 해제했어요. ChatGPT 설정에서도 리미의 접근 권한을 확인해 주세요.',
         );
       setKey('');
@@ -82,11 +88,11 @@ export function SharedChat({
         settings.current?.close();
       }
       if (action === 'login' && !state.models.length)
-        setError(
+        setPersonalError(
           'ChatGPT에서 구독 사용 권한과 이용 가능한 모델을 확인해 주세요.',
         );
     } catch {
-      setError('개인 모델 연결을 확인하세요.');
+      setPersonalError('개인 모델 연결을 확인하세요.');
     } finally {
       setBusy(false);
     }
@@ -114,7 +120,8 @@ export function SharedChat({
   ];
   const first = turns[0]?.sequence ?? 0;
   async function earlier() {
-    if (!thread || first <= 1 || loading.current || !log.current) return;
+    if (busy || !thread || first <= 1 || loading.current || !log.current) return;
+    const ticket = generation.current;
     loading.current = true;
     try {
       const page = await bridge.sharedChat(source, {
@@ -122,6 +129,7 @@ export function SharedChat({
         threadId: thread.id,
         before: first,
       });
+      if (ticket !== generation.current || !log.current) return;
       offset.current = log.current.scrollHeight - log.current.scrollTop;
       setOlder((old) => [...page.turns, ...old]);
     } catch {
@@ -152,6 +160,16 @@ export function SharedChat({
         ...(local && action === 'send' ? { deviceModel } : {}),
       });
       if (generation.current !== ticket) return;
+      if (action === 'delete') {
+        setOlder([]);
+        setNote('');
+        offset.current = null;
+        follow.current = true;
+        setData(undefined);
+        const fresh = await bridge.sharedChat(source, { action: 'open' });
+        if (generation.current === ticket) setData(fresh);
+        return;
+      }
       setData(next);
       if (!local && !next.models.includes(model)) setModel('');
       if (action === 'send' || next.thread?.id !== thread?.id) setText('');
@@ -246,12 +264,13 @@ export function SharedChat({
         typing: !!text.trim(),
         failed: !!error,
       },
+      openWikiSettings && h('button', {type:'button', 'aria-haspopup':'dialog', className:'wr-memory wr-wiki', onClick:openWikiSettings}, h(Trees,{size:17}), '위키 연결 설정', h(ChevronRight,{size:16})),
       personal &&
         h(
           'button',
           {
             type: 'button',
-            className: 'wr-memory wr-personal',
+            'aria-haspopup': 'dialog', className: 'wr-memory wr-personal',
             onClick: () => {
               settings.current?.showModal();
             },
@@ -260,10 +279,13 @@ export function SharedChat({
           '개인 AI 연결',
           h(ChevronRight, { size: 16 }),
         ),
-      data &&
+      h('button', { type:'button', className:'wr-memory wr-update', onClick: () => void bridge.checkUpdates().catch(() => setError('업데이트를 확인하지 못했어요.')) }, h(RefreshCw,{size:17}), '업데이트 확인'),
+      data && thread &&
         h(RimiMemory, {
+          key: thread.id,
+          remove: () => void run('delete', { version: thread.version }),
           notes: data.notes,
-          busy,
+          busy: busy || pending,
           kind,
           setKind,
           note,
@@ -305,7 +327,7 @@ export function SharedChat({
             h(X, { size: 18 }),
           ),
         ),
-        planSettings(personal, button, configure),
+        planSettings(personal, button, configure, () => void bridge.sharedLink(source,'usage','chatgpt',0).catch(() => setPersonalError('사용량 페이지를 열지 못했어요.'))),
         relay.control,
         h(
           'section',
@@ -335,7 +357,7 @@ export function SharedChat({
             ? '앱을 종료하면 이 기기의 인증 정보가 사라져요.'
             : '인증 정보는 이 기기에 암호화해 저장해요.',
         ),
-        error && h('p', { role: 'alert' }, error),
+        personalError && h('p', { role: 'alert' }, personalError),
       ),
     !data && error && button('다시 시도', () => void run('open')),
     error && h('p', { role: 'alert' }, error),
@@ -346,43 +368,47 @@ export function SharedChat({
         { className: 'desktop-conversation' },
         h(
           'div',
-          {
-            ref: log,
-            role: 'log',
-            className: 'rimi-log wr-chat-log',
-            onScroll: () => {
-              const el = log.current;
-              if (!el) return;
+          { className: 'wr-log-frame' },
+          h(
+            'div',
+            {
+              ref: log,
+              role: 'log',
+              className: 'rimi-log wr-chat-log',
+              onScroll: () => {
+                const el = log.current;
+                if (!el) return;
 
-              follow.current =
-                el.scrollHeight - el.scrollTop - el.clientHeight < 64;
-              if (el.scrollTop < 50) void earlier();
+                follow.current =
+                  el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+                if (el.scrollTop < 50) void earlier();
+              },
             },
-          },
-          first > 1 && button('이전 메시지 보기', () => void earlier()),
-          !turns.length &&
-            !sending &&
-            h('p', { className: 'muted' }, '어떤 내용을 찾을까요?'),
-          turns.map((t) =>
-            h(RimiMessage, {
-              key: t.sequence,
-              turn: t,
-              link: (slug) => void bridge.sharedLink(source, 'slug', slug, 0),
-              open: (c) =>
-                void bridge.sharedLink(
-                  source,
-                  'document',
-                  String(c.documentId),
-                  c.revisionId,
-                ),
-              review: (id) => void bridge.sharedLink(source, 'change', id, 0),
-            }),
+            first > 1 && button('이전 메시지 보기', () => void earlier()),
+            !turns.length &&
+              !sending &&
+              h('p', { className: 'muted' }, '어떤 내용을 찾을까요?'),
+            turns.map((t) =>
+              h(RimiMessage, {
+                key: t.sequence,
+                turn: t,
+                link: (slug) => void bridge.sharedLink(source, 'slug', slug, 0),
+                open: (c) =>
+                  void bridge.sharedLink(
+                    source,
+                    'document',
+                    String(c.documentId),
+                    c.revisionId,
+                  ),
+                review: (id) => void bridge.sharedLink(source, 'change', id, 0),
+              }),
+            ),
+            sending &&
+              h(RimiOutgoing, {
+                text: sending,
+                link: (slug) => void bridge.sharedLink(source, 'slug', slug, 0),
+              }),
           ),
-          sending &&
-            h(RimiOutgoing, {
-              text: sending,
-              link: (slug) => void bridge.sharedLink(source, 'slug', slug, 0),
-            }),
         ),
         h(
           RimiComposer,
@@ -394,6 +420,7 @@ export function SharedChat({
             send: submit,
             working: !!sending || pending,
             sending: !!sending,
+            question: sending,
             blocked: busy || (local && !deviceModel),
             value:
               model === 'device/chatgpt' ? model + ':' + deviceModel : model,
@@ -430,6 +457,7 @@ function planSettings(
   personal: Awaited<ReturnType<WikirimBridge['personalSettings']>>,
   button: (label: string, action: () => void) => React.ReactElement,
   configure: (action: string) => Promise<void>,
+  usage: () => void,
 ) {
   return (
     personal.plan &&
@@ -437,7 +465,7 @@ function planSettings(
       'section',
       null,
       h('h3', null, h(UserRound, { size: 17 }), 'ChatGPT 구독'),
-      personal.linked && h('p', null, personal.email || '연결됨'),
+      personal.linked && h('div', {className:'plan-account'}, h('span',null,personal.email || 'ChatGPT'),h('small',null,'연결됨')),
       h('p', null, '위키림 패스와 별개로 내 ChatGPT 구독 한도나 크레딧을 사용해요. 질문과 참고 문서는 이 PC에서 OpenAI로 전송하고, 대화는 위키림에 저장해요.'),
       personal.linked &&
         !personal.models.length &&
@@ -446,11 +474,12 @@ function planSettings(
           null,
           '사용 가능한 모델을 불러오지 못했어요. 구독 권한과 연결 상태를 확인해 주세요.',
         ),
-      button(
+      h('div', {className:'plan-actions'},
+      personal.linked && personal.models.length ? h('button',{onClick:usage},'사용량 보기', h(ExternalLink,{size:14})) : button(
         personal.linked ? 'ChatGPT 다시 연결' : 'Continue with ChatGPT',
         () => void configure('login'),
       ),
-      personal.linked && button('연결 해제', () => void configure('logout')),
+      personal.linked && button('연결 해제', () => void configure('logout'))),
     )
   );
 }

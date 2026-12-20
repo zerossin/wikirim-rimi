@@ -49,19 +49,25 @@ label{display:block;font-size:14px}h1,h2,h3,p{overflow-wrap:anywhere}h1{font-siz
 .rimi-start summary{justify-content:center;gap:5px}
 .connection-grid:has(>.card:only-child){grid-template-columns:1fr}
 
-.rimi .wr-head .wr-menu:has(.wr-personal){height:166px}
-.personal-settings{color:#182e26;border:1px solid #dce4df;border-radius:18px;padding:22px;width:min(378px,92vw);box-shadow:0 20px 80px #102d2326}
+.rimi .wr-head .wr-menu:has(.wr-personal){height:266px}
+.personal-settings{color:#182e26;border:1px solid #dce4df;border-radius:18px;padding:22px;width:min(416px,92vw);box-shadow:0 20px 80px #102d2326}
 .personal-settings::backdrop{background:#142c243d}
 .personal-settings header,.personal-settings h3,.personal-settings .api-key{display:flex;align-items:center;gap:10px}
 .personal-settings header{justify-content:space-between}
 .personal-settings header button{border:0;display:grid;padding:6px}
 .personal-settings button,.personal-settings h2,.personal-settings input{margin:0}
-.personal-settings section{margin:18px 0;padding-top:18px;border-top:1px solid #e1e7e3}
-.personal-settings h3{font-size:15px;margin:0 0 12px}
-.personal-settings p{font-size:13px;color:#65766f;line-height:1.5;margin:0}
+.personal-settings section{display:grid;gap:12px;margin:20px 0;padding-top:20px;border-top:1px solid #e1e7e3}
+.personal-settings h3{font-size:15px;margin:0}
+.personal-settings p{word-break:keep-all;overflow-wrap:anywhere;font-size:13px;color:#65766f;line-height:1.5;margin:0}
 .personal-settings button{font-weight:600;font-size:14px;white-space:nowrap}
-.personal-settings section:first-of-type button:first-of-type{background:#185d4b;color:white;border:0}
-.personal-settings button+button{margin-left:6px}
+.personal-settings .plan-actions button:first-child{background:#185d4b;color:white;border:0}
+.personal-settings .plan-actions,.personal-settings .plan-account{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.personal-settings .plan-account span{font-size:14px;overflow-wrap:anywhere}
+.personal-settings .plan-account small{color:#146650;background:#e9f4ee;border-radius:16px;padding:2px 8px;font-size:12px}
+.personal-settings section button,.personal-settings section input{box-sizing:border-box;height:40px;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 12px}
+.personal-settings section button{justify-self:start}
+.personal-settings .plan-actions button:first-child:hover{background:#114737}
+.rimi .wr-head .wr-menu .wr-update svg:first-child{margin-left:0}
 .personal-settings button:hover{background:#ecf5f0}
 .personal-settings button:disabled{opacity:.5}
 .personal-settings input{font-size:14px;flex:1}
@@ -85,7 +91,7 @@ label{display:block;font-size:14px}h1,h2,h3,p{overflow-wrap:anywhere}h1{font-siz
 .rimi-start .wiki-choices{border:1px solid var(--line);border-radius:18px;padding:6px;margin-top:20px}
 .rimi-account .rimi-log>.muted{text-align:center;font-size:17px;margin:25vh 0 0}
 .rimi-account>p.error{position:absolute;z-index:4;top:90px}
-.account-settings{width:min(510px,90vw);max-height:82dvh;padding:22px;border:1px solid var(--line);border-radius:22px;color:inherit}
+.account-settings{width:min(416px,92vw);max-height:82dvh;padding:22px;border:1px solid var(--line);border-radius:18px;color:inherit;box-shadow:0 20px 80px #102d2326}
 .account-settings::backdrop{background:#16291f40}
 .account-settings header{display:flex;align-items:center;justify-content:space-between}
 .account-settings header button{display:grid;padding:6px;border:0}
@@ -97,10 +103,28 @@ label{display:block;font-size:14px}h1,h2,h3,p{overflow-wrap:anywhere}h1{font-siz
 .rimi-account .wr-composer textarea[aria-label]{min-height:30px;overflow-y:auto;padding:2px 8px}
 
 .rimi-account .rimi:has(.personal-settings[open]) .wr-menu{display:none}
-.rimi-account .wr-head .wr-menu:has(.wr-personal):not(:has(.wr-delete)){height:118px}
-.rimi-account .wr-head .wr-menu:has(.wr-fields){height:166px}
+.rimi-account .wr-head .wr-menu:has(.wr-fields){height:266px}
 .rimi-account .rimi-log{scrollbar-width:thin;scrollbar-color:#cdd6d2 transparent}
 .rimi-account .wr-turn{font-size:16px;letter-spacing:-.01em}
 
 .rimi .relay-request{display:flex;align-items:center;justify-content:center;gap:8px;align-self:center;margin:0 12px 8px;padding:9px 16px;background:var(--brand-soft,#ecf5f0);border:0;border-radius:20px;color:var(--brand);font:inherit;font-size:14px;cursor:pointer}
 .rimi .relay-request:hover{background:color-mix(in srgb,var(--brand) 14%,transparent)}
+
+.rimi-account:has(.account-settings[open]) .wr-menu{display:none}
+.account-settings header,.account-settings h2,.account-settings h3,.account-settings p,.account-settings button{margin:0}
+.account-settings header{padding-bottom:18px}
+.account-settings header h2{font-size:18px}
+.account-settings .settings .card,.account-settings .sync-panel{padding:16px 0}
+.account-settings :is(.card,.sync-panel){font-size:14px;line-height:1.5}
+.account-settings :is(.card,.sync-panel)>*+*{margin-top:10px}
+.account-settings .settings button,.account-settings .sync-panel button{height:38px;padding:0 12px;font-size:14px;margin:0}
+.account-settings .card>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.account-settings .card label{min-width:0;flex:1}
+.account-settings .card input{margin:4px 0 0;min-width:0}
+.account-settings .card summary{font-size:14px;font-weight:600}
+.account-settings .connection-grid .card{display:grid;grid-template-columns:1fr auto;gap:12px}
+.account-settings .connection-grid .card>*{grid-column:1/-1;margin:0}
+.account-settings .connection-grid .card>h2{grid-column:1}
+.account-settings .connection-grid .card>h2+p{grid-column:2;color:#146650;background:#e9f4ee;border-radius:16px;padding:2px 8px;font-size:12px}
+.account-settings .muted{color:#637369;font-size:13px}
+.account-settings .sync-panel{padding-bottom:0}.account-settings .sync-panel button{margin-top:12px}

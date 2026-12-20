@@ -26,6 +26,7 @@ export type Citation = {
   offset: number;
 };
 type Turn = {
+  historical?: boolean;
   question: string;
   answer: string;
   createdAt?: string;
@@ -115,6 +116,7 @@ type ComposerProps = Parameters<typeof RimiModelPicker>[0] & {
   send: () => void;
   working: boolean;
   sending: boolean;
+  question: string;
   blocked: boolean;
   children?: ReactNode;
 };
@@ -126,6 +128,7 @@ export function RimiComposer({
   send,
   working,
   sending,
+  question,
   blocked,
   children,
   ...picker
@@ -133,14 +136,15 @@ export function RimiComposer({
   const [away, setAway] = useState(false);
   useEffect(() => {
     const el = log.current;
-    if (!el) return;
+    const frame = el?.parentElement;
+    if (!el || !frame) return;
     const measure = () => {
       const gap = Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop);
-      el.style.setProperty(
+      frame.style.setProperty(
         '--wr-top',
         Math.min(40, Math.max(0, el.scrollTop)) + 'px',
       );
-      el.style.setProperty('--wr-bottom', Math.min(40, gap) + 'px');
+      frame.style.setProperty('--wr-bottom', Math.min(40, gap) + 'px');
       setAway(gap > 64);
     };
     const resize = new ResizeObserver(() => {
@@ -182,12 +186,12 @@ export function RimiComposer({
           type="button"
           className="wr-latest"
           aria-label={
-            working ? '답변 작성 중, 최신 대화로 이동' : '최신 대화로 이동'
+            working ? activityLabel(question, !picker.value) + ' 최신 대화로 이동' : '최신 대화로 이동'
           }
           onClick={latest}
         >
           {working ? (
-            <RimiPending search={!picker.value} />
+            <RimiPending search={!picker.value} question={question} />
           ) : (
             <ArrowDown size={18} />
           )}
@@ -229,17 +233,14 @@ export function RimiComposer({
   );
 }
 
-export function RimiPending({ search }: { search: boolean }) {
+export function RimiPending({ search, question = '' }: { search: boolean; question?: string }) {
   return (
-    <div
-      className="wr-pending"
-      role="status"
-      aria-label={search ? '문서 검색 중' : '답변 준비 중'}
-    >
+    <span className="wr-pending" aria-hidden="true">
+      <span>{activityLabel(question, search).replace(/…$/, '')}</span>
       <i />
       <i />
       <i />
-    </div>
+    </span>
   );
 }
 export function RimiModelPicker({
@@ -397,7 +398,7 @@ export function RimiHeader({
       if (!area.current?.contains(e.target as Node)) toggle(false);
     }
     function key(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) {
         e.preventDefault();
         e.stopPropagation();
         toggle(false);
@@ -436,7 +437,7 @@ export function RimiHeader({
         )}
       </span>
       {open && (
-        <div role="region" aria-label="리미 설정" className="wr-menu">
+        <div role="region" aria-label="리미 설정" className="wr-menu" onClick={(e) => { if ((e.target as Element).closest('[aria-haspopup="dialog"]')) toggle(false); }}>
           {children}
         </div>
       )}
@@ -535,14 +536,23 @@ export function RimiMemory({
   setKind: (s: string) => void;
   remember: () => void;
   forget: (id: string) => void;
-  remove?: () => void;
+  remove: () => void;
 }) {
-  const [view, setView] = useState<'menu' | 'list' | 'add'>('menu');
+  const [view, setView] = useState<'menu' | 'list' | 'add' | 'confirm'>('menu');
   const wasBusy = useRef(false);
   useEffect(() => {
     if (wasBusy.current && !busy && !note && view === 'add') setView('list');
     wasBusy.current = busy;
   }, [busy, note, view]);
+  if (view === 'confirm') return (
+    <div className="wr-confirm">
+      <p>이 대화와 대화에 속한 기억을 삭제할까요? 위키와 개인 기억은 유지돼요.</p>
+      <div>
+        <button type="button" onClick={() => setView('menu')}>취소</button>
+        <button type="button" disabled={busy} onClick={() => { setView('menu'); remove(); }}>삭제</button>
+      </div>
+    </div>
+  );
   if (view !== 'menu')
     return (
       <div className="wr-manager">
@@ -635,17 +645,10 @@ export function RimiMemory({
         기억 관리
         <ChevronRight size={16} aria-hidden="true" />
       </button>
-      {remove && (
-        <button
-          className="wr-delete"
-          type="button"
-          onClick={remove}
-          disabled={busy}
-        >
-          <Trash2 size={18} aria-hidden="true" />
-          대화 삭제
-        </button>
-      )}
+      <button className="wr-delete" type="button" onClick={() => setView('confirm')} disabled={busy}>
+        <Trash2 size={18} aria-hidden="true" />
+        대화 삭제
+      </button>
     </>
   );
 }
@@ -802,12 +805,19 @@ export function RimiMessage({
             {turn.status === 'APPLIED' ? '적용한 판 보기' : '문서 초안 검토'} ↗
           </button>
         )}
+        {turn.historical && (
+          <small className="wr-historical">이 답변은 문서가 수정되기 전의 판을 참고했어요.</small>
+        )}
       </Bubble>
     </article>
   );
 }
-export const rimiStyles = `.wr-chat-log{--wr-mask:linear-gradient(to bottom,transparent,#000 var(--wr-top,0px),#000 calc(100% - var(--wr-bottom,0px)),transparent);-webkit-mask-image:var(--wr-mask);mask-image:var(--wr-mask);overscroll-behavior:contain;overflow-anchor:none}
-.wr-chat-log:has(+.wr-dock .wr-pending){padding-bottom:56px}
+export const rimiStyles = `.wr-log-frame{position:relative;display:flex;flex-direction:column;min-height:0;flex:1;isolation:isolate}
+.wr-log-frame::before,.wr-log-frame::after{content:"";position:absolute;left:0;right:0;z-index:1;pointer-events:none}
+.wr-log-frame::before{top:0;height:var(--wr-top,0px);background:linear-gradient(to bottom,var(--surface,#fff),transparent)}
+.wr-log-frame::after{bottom:0;height:var(--wr-bottom,0px);background:linear-gradient(to top,var(--surface,#fff),transparent)}
+.wr-chat-log{overscroll-behavior:contain;overflow-anchor:none}
+.wr-log-frame:has(+.wr-dock .wr-pending) .wr-chat-log{padding-bottom:56px}
 .wr-dock{position:relative;flex:none;margin:12px 16px max(16px,env(safe-area-inset-bottom));color:var(--ink,#162820)}
 .wr-dock .wr-composer{display:flex;flex-wrap:wrap;align-items:center;gap:5px;border:1px solid var(--line,#d7dfda);border-radius:24px;box-shadow:0 5px 18px #0f372912;background:var(--surface,#fff);padding:12px 10px 8px;margin:0}
 .wr-dock .wr-composer:focus-within{border-color:var(--brand,#176b56)}
@@ -833,11 +843,11 @@ export const rimiStyles = `.wr-chat-log{--wr-mask:linear-gradient(to bottom,tran
 .wr-model [role=menu] p{font-size:12px;line-height:1.5;margin:5px;padding:8px 4px 2px;border-top:1px solid var(--line,#ddd);color:var(--muted,#637369)}
 .wr-model.wr-model button:is(:hover,:focus-visible,[aria-expanded=true]){background:var(--brand-soft,#ecf5f0)}
 .wr-pending{display:flex;align-items:center;gap:4px;color:var(--brand,#146650);min-height:36px;padding:0 4px}
-.wr-pending span{margin-left:6px;color:var(--muted,#637369);font-size:13px}
-.wr-pending i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.6}
+.wr-pending span{white-space:nowrap;margin-right:3px;color:var(--muted,#637369);font-size:13px}
+.wr-pending i{display:block;width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.6}
 @media(prefers-reduced-motion:no-preference){
 .wr-pending i{animation:wrPulse 1.2s ease-in-out infinite both}
-.wr-pending i:nth-child(2){animation-delay:.14s}.wr-pending i:nth-child(3){animation-delay:.28s}
+.wr-pending i:nth-of-type(2){animation-delay:.14s}.wr-pending i:nth-of-type(3){animation-delay:.28s}
 }
 @keyframes wrPulse{0%,65%,100%{opacity:.32;transform:translateY(0)}32%{opacity:1;transform:translateY(-3px)}}
 
@@ -848,6 +858,11 @@ export const rimiStyles = `.wr-chat-log{--wr-mask:linear-gradient(to bottom,tran
 
 .wr-head .wr-menu .wr-memory svg:last-child{margin-left:auto}
 
+.wr-head .wr-confirm{display:flex;flex-direction:column;justify-content:space-between;height:100%;box-sizing:border-box;padding:5px 8px}
+.wr-head .wr-confirm p{font-size:13px;line-height:1.45;margin:0;text-align:left}
+.wr-head .wr-confirm div{display:flex;justify-content:flex-end;gap:6px}
+.wr-head .wr-confirm button{border:0;border-radius:9px;padding:6px 13px;background:var(--surface-muted,#eef2ef);font:inherit;font-size:13px;cursor:pointer;color:inherit}
+.wr-head .wr-confirm button:last-child{background:var(--status-danger,#b53a36);color:white}
 .wr-head .wr-menu .wr-delete{color:var(--status-danger,#b53a36)}
 .wr-head .wr-menu .wr-delete:hover,.wr-head .wr-menu .wr-memory:hover{background:color-mix(in srgb,currentColor 7%,transparent)}
 .wr-head.wr-head{box-sizing:border-box;height:116px}
@@ -894,6 +909,7 @@ export const rimiStyles = `.wr-chat-log{--wr-mask:linear-gradient(to bottom,tran
 .wr-table :is(th,td){padding:9px 12px;border-bottom:1px solid var(--line,#ddd);text-align:left;white-space:nowrap}.wr-table th{font-weight:700}
 .wr-turn .wr-row .wr-wiki,.wr-md a{display:inline;padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;color:var(--brand,#146650)}
 .wr-turn .wr-me .wr-md a{color:inherit}
+.wr-turn .wr-historical{display:block;margin-top:10px;font-size:12px;line-height:1.55;color:var(--muted,#637369);font-weight:400}
 .wr-turn .wr-row:has(.wr-excerpt){width:100%}
 .wr-turn .wr-row .wr-excerpt{box-sizing:border-box;width:100%;margin:8px 0;border:1px solid var(--line,#d7dfda);border-radius:14px;padding:15px 17px;cursor:pointer;transition:border-color .14s,background-color .14s}
 .wr-turn .wr-row .wr-excerpt>button,.wr-turn .wr-row .wr-excerpt>button:is(:hover,[aria-pressed=true]){display:flex;gap:7px;width:100%;border:none;min-height:0;line-height:20px;padding:0;margin:0 0 10px;align-items:center;justify-content:flex-start;background:transparent;text-align:left;border-radius:0;font-size:14px}

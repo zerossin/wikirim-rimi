@@ -52,7 +52,7 @@ export async function bindCompanionUpdates(window: BrowserWindow, options: {
     window.once('closed', () => { clearTimeout(first); clearInterval(periodic); window.off('focus', focus); });
   }
   Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: '앱', submenu: [
-    { label: '업데이트 확인', click: () => { void check(false); } }, { role: 'quit', label: '종료' },
+    { id: 'check-updates', label: '업데이트 확인', click: () => { void check(false); } }, { role: 'quit', label: '종료' },
   ] }]));
   const beforeUpdate = () => { updateQuit = true; };
   const beforeQuit = (event: Electron.Event) => {

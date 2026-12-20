@@ -12,6 +12,12 @@ export function bindWikirimIpc(ipc: IpcMain, window: BrowserWindow, rendererUrl:
     relay:{count:4,run:a=>application.relay(record(a[0]),string(a[1],36),a[2]===''?'':string(a[2],96),string(a[3],100))},
     personalSettings:{count:3,run:a=>application.personalSettings(record(a[0]),string(a[1],12),a[2]===''?'':string(a[2],512))},
     sharedChat: {count:2,run: a=>application.sharedChat(record(a[0]),record(a[1]))},
+    checkUpdates: { count: 0, run: async () => {
+      const { Menu } = await import('electron');
+      const item = Menu.getApplicationMenu()?.getMenuItemById('check-updates');
+      if (!item) throw new Error();
+      item.click();
+    } },
     sharedLink: {count:4,run:a=>application.sharedLink(record(a[0]),string(a[1],16),string(a[2],128),Number(a[3]))},
     getState: { count: 0, run: () => application.getState() },
     copyMcpCommand: { count: 1, run: (a) => { if (a[0] !== 'codex' && a[0] !== 'claude') throw new Error(); return application.copyMcpCommand(a[0]); } },

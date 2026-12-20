@@ -75,7 +75,8 @@ export interface WikirimBridge {
   relay(source:SourceScope,session:string,model:string,label:string):Promise<void>;
   personalSettings(source:SourceScope,action:string,value:string):Promise<{api:boolean;plan:boolean;linked:boolean;email?:string|undefined;unconfirmed?:boolean;models:{id:string;label:string}[];memory:boolean}>;
   sharedChat(source:SourceScope, body:object):Promise<SharedState>;
-  sharedLink(source:SourceScope,kind:'document'|'change'|'slug',id:string,revision:number):Promise<void>;
+  checkUpdates():Promise<void>;
+  sharedLink(source:SourceScope,kind:'document'|'change'|'slug'|'usage',id:string,revision:number):Promise<void>;
   toggleConversationLink(): Promise<void>;
   synchronize(): Promise<void>;
   pauseSync(): Promise<void>;

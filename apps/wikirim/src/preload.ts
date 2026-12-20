@@ -19,6 +19,7 @@ const bridge: WikirimBridge = {
   relay:(source,session,model,label)=>invoke('relay',source,session,model,label),
   personalSettings:(source,action,value)=>invoke('personalSettings',source,action,value),
   sharedChat: (source,body) => invoke('sharedChat',source,body),
+  checkUpdates: () => invoke('checkUpdates'),
   sharedLink: (source,kind,id,rev) => invoke('sharedLink',source,kind,id,rev),
   toggleConversationLink: () => invoke('toggleConversationLink'),
   selectWorld: (root, view) => invoke('selectWorld', root, view), synchronize: () => invoke('synchronize'), pauseSync: () => invoke('pauseSync'),

@@ -209,7 +209,7 @@ export class WikirimApplication {
   }
   async sharedChat(source:Record<string,unknown>,body:Record<string,unknown>) {
     const wiki=this.sharedWiki(source);
-    if(!['open','read','remember','forget','send'].includes(String(body.action))) throw new Error('허용되지 않은 요청입니다.');
+    if(!['open','read','remember','forget','send','delete'].includes(String(body.action))) throw new Error('허용되지 않은 요청입니다.');
     const {deviceModel,...wire}=body;
     delete wire.desktopReady;
     const send=async (payload:object)=>{
@@ -236,6 +236,7 @@ export class WikirimApplication {
   }
   async sharedLink(source:Record<string,unknown>,kind:string,id:string,revision:number) {
     const wiki=this.sharedWiki(source);
+    if(kind==='usage')return this.options.open('https://chatgpt.com/settings/usage');
     if(kind==='slug'){
       const slug=decodeURIComponent(id);
       if(!/^[\p{L}\p{N}-]{1,120}$/u.test(slug))throw new Error();

@@ -69,7 +69,7 @@ export class WikirimApplication {
     finally { end?.(); }
   }
   async suspend(): Promise<void> {
-    this.unlink(); this.suspended = true; this.aiGeneration++; this.unsubscribeAuth();
+    this.unlink(); this.relaySession = ''; this.suspended = true; this.aiGeneration++; this.unsubscribeAuth();
     try { await this.world.closeRemote(); }
     finally { this.connection.close(); this.providerPromise = null; this.threads.detach(); }
     await this.options.preferences.save();
@@ -198,12 +198,11 @@ export class WikirimApplication {
     this.sharedWiki(source);
     if(!result.device||this.relaySession!==session)return;
     const prompt=result.device as DevicePrompt;
-    const end=this.options.beginActivity?.();
-    try {
+    await this.withActivity(async () => {
       const generated=await this.personal(source).generate('device/chatgpt',model,prompt);
       this.sharedWiki(source);
       if(this.relaySession===session)await send({action:'relayReply',session,ticket:prompt.ticket,result:generated});
-    } finally {end?.();}
+    });
   }
   async personalSettings(source:Record<string,unknown>,action:string,value:string) {
     const settings = await this.personal(source).configure(action,value);

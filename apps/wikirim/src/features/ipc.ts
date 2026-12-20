@@ -5,6 +5,17 @@ import type { WikirimApplication } from './application.js';
 import type { AiPromptAnswer, JsonObject } from '@companion/core';
 import type { Comparison } from '@companion/core/react';
 
+// A native dialog returns focus to the renderer before the restart callback.
+// Refreshes and long polls must not keep the updater busy. A relay acquires
+// its own activity only after it receives a real generation request.
+function isBackgroundCommand(name: string, args: unknown[]) {
+  if (name === 'relay' || name === 'checkUpdates') return true;
+  if (name === 'personalSettings') return args[1] === 'status';
+  if (name !== 'sharedChat') return false;
+  const action = record(args[1]).action;
+  return action === 'read' || action === 'open';
+}
+
 /** 메서드 이름과 인수 수를 모두 고정한다. 경로·URL 실행이나 서비스 실체는 넘기지 않는다. */
 export function bindWikirimIpc(ipc: IpcMain, window: BrowserWindow, rendererUrl: string, application: WikirimApplication): () => void {
   let disposed = false;
@@ -59,7 +70,9 @@ export function bindWikirimIpc(ipc: IpcMain, window: BrowserWindow, rendererUrl:
       if (!trusted(event) || typeof name !== 'string' || !Object.hasOwn(commands, name) || !Array.isArray(args)) throw new Error();
       const command = commands[name]!;
       if (args.length !== command.count) throw new Error();
-      const result = await application.withActivity(() => command.run(args));
+      const result = isBackgroundCommand(name, args)
+        ? await command.run(args)
+        : await application.withActivity(() => command.run(args));
       if (!trusted(event)) throw new Error();
       return result;
     } catch (error) {

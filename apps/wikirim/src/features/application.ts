@@ -194,7 +194,7 @@ export class WikirimApplication {
       return;
     }
     this.relaySession=session;
-    const result=await send({action:'relayWait',session,label});
+    const result=await send({action:'relayWait',session,label,images:true});
     this.sharedWiki(source);
     if(!result.device||this.relaySession!==session)return;
     const prompt=result.device as DevicePrompt;
@@ -235,7 +235,7 @@ export class WikirimApplication {
     }
     return result;
   }
-  async sharedLink(source:Record<string,unknown>,kind:string,id:string,revision:number) {
+  async sharedLink(source:Record<string,unknown>,kind:string,id:string,revision:number,quote="") {
     const wiki=this.sharedWiki(source);
     if(kind==='usage')return this.options.open('https://chatgpt.com/settings/usage');
     if(kind==='slug'){
@@ -245,7 +245,8 @@ export class WikirimApplication {
     }
     if(!/^[a-zA-Z0-9_-]{1,128}$/.test(id)) throw new Error();
     const path=kind==='change' ? 'changes/'+id : 'document/'+positiveId(id)+'/version/'+positiveId(revision);
-    await this.options.open(webLink(this.connection.serverUrl,'/wiki/'+wiki+'/'+path));
+    const evidence=kind==='document' && quote.length>=6 ? '#:~:text='+encodeURIComponent(quote).replaceAll('-','%2D') : '';
+    await this.options.open(webLink(this.connection.serverUrl,'/wiki/'+wiki+'/'+path+evidence));
   }
   private unlink() { this.link?.stop(); this.link = null; }
   async toggleConversationLink(): Promise<void> {

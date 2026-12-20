@@ -29,7 +29,7 @@ export function bindWikirimIpc(ipc: IpcMain, window: BrowserWindow, rendererUrl:
       if (!item) throw new Error();
       item.click();
     } },
-    sharedLink: {count:4,run:a=>application.sharedLink(record(a[0]),string(a[1],16),string(a[2],128),Number(a[3]))},
+    sharedLink: {count:5,run:a=>application.sharedLink(record(a[0]),string(a[1],16),string(a[2],128),Number(a[3]),a[4]===''?'':string(a[4],240))},
     getState: { count: 0, run: () => application.getState() },
     copyMcpCommand: { count: 1, run: (a) => { if (a[0] !== 'codex' && a[0] !== 'claude') throw new Error(); return application.copyMcpCommand(a[0]); } },
     readMessage: { count: 1, run: (a) => application.readMessage(string(a[0], 128)) },

@@ -80,3 +80,12 @@ test('plan signout only sends the refresh token to the issuer',async()=>{
  assert.equal(await revokePlan(plan,async()=>{calls++;return discovery('https://example.org/revoke');}),false);
  assert.equal(calls,1);
 });
+
+test('photos are sent as inline image inputs for plan and API, never external links',()=>{
+ const image='data:image/jpeg;base64,/9j/2Q==';
+ const bodyFor=(src,plan)=>responseBody({...prompt,messages:[{role:'user',content:'사진',images:[src]}]},'chosen',plan);
+ for (const plan of [true,false]) {
+   assert.deepEqual(bodyFor(image,plan).input[0].content,[{type:'input_text',text:'사진'},{type:'input_image',image_url:image}]);
+   assert.throws(()=>bodyFor('https://example.org/image',plan));
+ }
+});

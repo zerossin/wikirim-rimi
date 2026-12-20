@@ -13,7 +13,7 @@ await writeFile(
   dir + '/package.json',
   JSON.stringify({
     name: '@wikirim/rimi-ui',
-    version: '0.1.1',
+    version: '0.1.2',
     type: 'module',
     private: true,
     main: './index.js',

@@ -20,7 +20,7 @@ const bridge: WikirimBridge = {
   personalSettings:(source,action,value)=>invoke('personalSettings',source,action,value),
   sharedChat: (source,body) => invoke('sharedChat',source,body),
   checkUpdates: () => invoke('checkUpdates'),
-  sharedLink: (source,kind,id,rev) => invoke('sharedLink',source,kind,id,rev),
+  sharedLink: (source,kind,id,rev,quote) => invoke('sharedLink',source,kind,id,rev,quote ?? ''),
   toggleConversationLink: () => invoke('toggleConversationLink'),
   selectWorld: (root, view) => invoke('selectWorld', root, view), synchronize: () => invoke('synchronize'), pauseSync: () => invoke('pauseSync'),
   newConversation: (mode) => invoke('newConversation', mode), selectConversation: (id) => invoke('selectConversation', id),

@@ -20,7 +20,7 @@ function Welcome({state,bridge,run,busy,server,setServer}:SettingsPanel){
     return h('section', { className: 'rimi-start' },
       h('img', { src:'./rimi.png', width:96,height:96,alt:'' }),
       h('h1', null, '리미 데스크톱'),
-      h('p', null, pending ? '브라우저에서 위키림 연결을 승인해 주세요.' : '위키림에 로그인하고 웹에서 나눈 대화를 이어가세요.'),
+      pending && h('p', null, '브라우저에서 연결을 승인해 주세요.'),
       h('button', { className:'connect', disabled:busy || !server, onClick:()=>void run(()=> pending ? bridge.cancelWiki() : bridge.connectWiki(server)) }, pending ? '연결 취소' : '위키림 연결'),
       !pending && h('details', {className:'rimi-more'},h('summary',null,'서버 주소',h(ChevronRight,{size:16})), h('input',{type:'url', 'aria-label':'서버 주소', value:server,onChange:(e)=>setServer(e.currentTarget.value)})));
   }
@@ -57,7 +57,7 @@ function ConnectedSettings({state,bridge,run,busy,server,setServer}:SettingsPane
       ...(['codex', 'claude'] as const).map((client) => h('div', { key: client },
         h('label', null, `${client === 'codex' ? 'Codex' : 'Claude Code'} 등록 명령`, h('input', { readOnly: true, value: state.mcpCommands?.[client] ?? '', 'aria-label': `${client} 등록 명령` })),
         h('button', { disabled: busy || !state.mcpCommands, onClick: () => void run(() => bridge.copyMcpCommand(client)) }, `${client === 'codex' ? 'Codex' : 'Claude Code'} 명령 복사`)))),
-    h('section', { className: 'card' }, h('h2', null, '이 기기의 자료'),
+    h('details', { className: 'card rimi-more' }, h('summary', null, '이 기기의 자료', h(ChevronRight,{size:18})),
       h('p', null, state.persistence === 'memory' ? '연결 키는 이번 실행에만 보관됩니다. 앱을 다시 열면 재연결이 필요합니다.' : '연결 키는 운영체제 보안 저장소로 보호합니다.'),
       h('p', { className: 'muted' }, '기기에 저장한 문서와 대화는 별도로 암호화하지 않아요.')),
     state.legacyProvider && h('section', { className: 'card' }, h('h2', null, '세계관 지도'),
@@ -112,7 +112,7 @@ function inTree(id: string, root: string, state: WikirimState): boolean {
   return false;
 }
 
-export function syncPanel({state,bridge,run,busy}:ScreenProps) {
+function syncPanel({state,bridge,run,busy}:ScreenProps) {
   const sync = state.sync;
   return h('section', { className: 'sync-panel', 'aria-label': '자료 동기화' }, h('h3', null, '자료 동기화'),
       h('p', null, state.syncing && !sync?.total ? '자료 준비 중' : sync?.available && !sync.pending ? '사용 가능' : '자료 준비 필요'),

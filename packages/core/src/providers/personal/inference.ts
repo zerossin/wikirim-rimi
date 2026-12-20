@@ -1,9 +1,17 @@
 type Tool = { name: string; description: string; parameters: object };
-type Message = { role: string; content: string; tool_calls?: {function: {name: string; arguments: object}}[] };
+type Message = { images?: string[]; role: string; content: string; tool_calls?: {function: {name: string; arguments: object}}[] };
 type ResponseOutput = { type: string; name?: string; arguments?: string; content?: {type:string; text:string}[] };
 type Completed = { status: string; output: ResponseOutput[]; usage?: {input_tokens: number; output_tokens: number} };
 export type DevicePrompt = { ticket: string; messages: Message[]; tools: {function: Tool}[] };
 
+function messageContent(msg:Message) {
+  if (!msg.images) return msg.content;
+  if (msg.role!=='user' || !Array.isArray(msg.images) || msg.images.length>3) throw new Error('사진을 확인하세요.');
+  return [{type:'input_text',text:msg.content}, ...msg.images.map(src=>{
+    if(typeof src!=='string'||src.length>900000||!/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+=*$/.test(src)) throw new Error('사진을 확인하세요.');
+    return {type:'input_image',image_url:src};
+  })];
+}
 function callNamespace(plan:boolean) { return plan ? {namespace:'wiki'} : {}; }
 function callList(msg:Message) { return msg.tool_calls?.slice(0,3) ?? []; }
 export function responseBody(prompt: DevicePrompt, model: string, plan: boolean) {
@@ -18,7 +26,7 @@ export function responseBody(prompt: DevicePrompt, model: string, plan: boolean)
       input.push({type:'function_call_output',call_id,output:msg.content});
       continue;
     }
-    if (msg.content) input.push({role:msg.role,content:msg.content});
+    if (msg.content) input.push({role:msg.role,content:messageContent(msg)});
     for (const call of callList(msg)) {
       const call_id = 'call_' + input.length;
       ids.push(call_id);
@@ -61,7 +69,7 @@ export async function inferOnDevice(prompt:DevicePrompt, provider:string, model:
   const init = {method:'POST',redirect:'error' as const,signal:AbortSignal.timeout(95_000)};
   if (provider === 'device/ollama') {
     const result = await transport('http://127.0.0.1:11434/api/chat',{...init,headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({model,messages:prompt.messages,tools:prompt.tools,stream:false,options:{num_predict:2048}})});
+      body:JSON.stringify({model,messages:prompt.messages.map(m=>m.images?{...m,images:m.images.map(src=>src.slice(23))}:m),tools:prompt.tools,stream:false,options:{num_predict:2048}})});
     if (!result.ok) throw new Error('Ollama를 확인하세요.');
     const {message,prompt_eval_count,eval_count} = await result.json();
     return {message,prompt_eval_count,eval_count};

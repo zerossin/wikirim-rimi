@@ -1,4 +1,5 @@
 import {
+  X,
   ArrowUp,
   ArrowDown,
   Settings,
@@ -24,6 +25,7 @@ export type Citation = {
   title: string;
   number: number;
   offset: number;
+  quote?: string;
 };
 type Turn = {
   historical?: boolean;
@@ -108,12 +110,55 @@ function Mascot({
     </span>
   );
 }
+async function encodePhoto(file: File) {
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type) || file.size > 15*1024*1024)
+    throw Error('15MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.');
+  const bitmap = await createImageBitmap(file);
+  try {
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+    for (const quality of [.88,.72,.5]) {
+      const src = canvas.toDataURL('image/jpeg',quality);
+      if (src.startsWith('data:image/jpeg;base64,') && src.length <= 900000) return src;
+    }
+    throw Error('더 작은 사진을 선택해 주세요.');
+  } finally { bitmap.close(); }
+}
+
+function usePhotos() {
+  const [photos,setPhotos] = useState<string[]>([]);
+  const [error,setError] = useState('');
+  const [processing,setProcessing] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const reading = useRef(false);
+  async function add(files:FileList) {
+    if (reading.current || !files.length) return;
+    if (files.length+photos.length>3) return setError('사진은 한 번에 3장까지 첨부할 수 있어요.');
+    reading.current = true;
+    setProcessing(true);
+    setError('');
+    try {
+      const next:string[] = [];
+      for (const file of Array.from(files)) next.push(await encodePhoto(file));
+      setPhotos(old=>old.concat(next));
+    } catch (e) {
+      setError(e instanceof Error && !(e instanceof DOMException) ? e.message : '사진을 열 수 없어요.');
+    } finally { reading.current=false; setProcessing(false); }
+  }
+  return {photos,setPhotos,error,setError,processing,add,input};
+}
+
 type ComposerProps = Parameters<typeof RimiModelPicker>[0] & {
   log: { current: HTMLDivElement | null };
   follow: { current: boolean };
-  text: string;
-  change: (text: string) => void;
-  send: () => void;
+  typing: (active:boolean) => void;
+  send: (question:string, images?:string[]) => Promise<boolean | undefined>;
   working: boolean;
   sending: boolean;
   question: string;
@@ -123,8 +168,7 @@ type ComposerProps = Parameters<typeof RimiModelPicker>[0] & {
 export function RimiComposer({
   log,
   follow,
-  text,
-  change,
+  typing,
   send,
   working,
   sending,
@@ -133,6 +177,8 @@ export function RimiComposer({
   children,
   ...picker
 }: ComposerProps) {
+  const [text,setText] = useState('');
+  const {photos,setPhotos,error,setError,processing,add,input} = usePhotos();
   const [away, setAway] = useState(false);
   useEffect(() => {
     const el = log.current;
@@ -178,7 +224,14 @@ export function RimiComposer({
           : 'smooth',
       });
   };
-  const locked = blocked || working || !text.trim();
+  const unsupported = photos.length > 0 && !/^(device\/|relay\/|openai\/)/.test(picker.value);
+  const locked = blocked || working || processing || unsupported || (!text.trim() && !photos.length);
+  async function submit() {
+    if (locked) return;
+    if (await send(text.trim() || '사진을 설명해 줘',photos.length ? photos : undefined)) {
+      setPhotos([]); setText(''); setError(''); typing(false);
+    }
+  }
   return (
     <div className="wr-dock">
       {(away || working) && (
@@ -199,11 +252,20 @@ export function RimiComposer({
       )}
       <form
         className="wr-composer"
+        onDragOver={e=>{if(e.dataTransfer.types.includes('Files')) e.preventDefault()}}
+        onDrop={e=>{e.preventDefault();if(!working) void add(e.dataTransfer.files)}}
+        onPaste={e=>{if(e.clipboardData.files.length){ e.preventDefault(); if(!working) void add(e.clipboardData.files) }}}
         onSubmit={(e) => {
           e.preventDefault();
-          if (!locked) send();
+          void submit();
         }}
       >
+        <input type="file" hidden style={{display:'none'}} multiple accept="image/jpeg,image/png,image/webp" ref={input}
+          onChange={e=>{if(e.target.files) void add(e.target.files);e.target.value=''}} />
+        {!sending && photos.length>0 && <div className="wr-photos">{photos.map((src,i)=>
+          <div key={i}><img src={src} alt={'첨부 사진 '+(i+1)}/>
+          <button type="button" aria-label={'사진 '+(i+1)+' 삭제'} onClick={()=>{setPhotos(photos.filter((_,j)=>j!==i));setError('')}}><X size={14}/></button></div>)}</div>}
+        {(error || unsupported || processing) && <small role="status" className="wr-photo-note">{error || (processing?'사진 준비 중…':'사진을 보려면 AI 모델을 선택해 주세요.')}</small>}
         <textarea
           rows={1}
           aria-label="리미 메시지"
@@ -211,7 +273,7 @@ export function RimiComposer({
           value={sending ? '' : text}
           maxLength={8192}
           disabled={sending}
-          onChange={(e) => change(e.target.value)}
+          onChange={(e) => {setText(e.target.value);typing(!!e.target.value.trim())}}
           onKeyDown={(e) => {
             if (
               e.key === 'Enter' &&
@@ -219,10 +281,11 @@ export function RimiComposer({
               !e.nativeEvent.isComposing
             ) {
               e.preventDefault();
-              if (!locked) send();
+              void submit();
             }
           }}
         />
+        <button className="wr-add" type="button" title="사진 첨부" aria-label="사진 첨부" disabled={working||processing||photos.length===3} onClick={()=>input.current?.click()}><Plus size={21}/></button>
         <RimiModelPicker {...picker} />
         {children}
         <button className="wr-send" aria-label="보내기" disabled={locked}>
@@ -652,6 +715,35 @@ export function RimiMemory({
     </>
   );
 }
+type InlineNode = {
+  type: string; value?: string; children?: InlineNode[];
+  position?: { start: {offset?:number}; end: {offset?:number} };
+};
+
+// CommonMark treats a closing delimiter between punctuation and Hangul as literal.
+// Repair only unparsed text, leaving escapes, code, URLs and valid emphasis intact.
+function koreanStrong() {
+  return (tree: InlineNode, file: {value: unknown}) => {
+    const source = String(file.value);
+    function expand(node: InlineNode): InlineNode[] {
+      if (node.children) node.children = node.children.flatMap(expand);
+      const value = node.value;
+      if (node.type !== 'text' || !value || !value.includes('**') ||
+          source.slice(node.position?.start.offset,node.position?.end.offset) !== value) return [node];
+      const parts: InlineNode[] = [];
+      let start = 0;
+      for (const match of value.matchAll(/(?<!\*)\*\*(?!\s)([^*\n]+?[\p{P}\p{S}])\*\*(?=[가-힣])/gu)) {
+        if (match.index > start) parts.push({type:'text',value:value.slice(start,match.index)});
+        parts.push({type:'strong',children:[{type:'text',value:match[1]!}]});
+        start = match.index + match[0].length;
+      }
+      if (!start) return [node];
+      if (start < value.length) parts.push({type:'text',value:value.slice(start)});
+      return parts;
+    }
+    expand(tree);
+  };
+}
 function RichText({
   text,
   link,
@@ -664,7 +756,7 @@ function RichText({
   return (
     <div className="wr-md">
       <Markdown
-        remarkPlugins={[gfm]}
+        remarkPlugins={[gfm, koreanStrong]}
         skipHtml
         components={{
           table: ({ children }) => (
@@ -832,7 +924,14 @@ export const rimiStyles = `.wr-log-frame{position:relative;display:flex;flex-dir
 
 .wr-head .wr-avatar{display:grid;place-items:center;width:60px;height:60px}
 .wr-avatar canvas,.wr-head .wr-avatar img{grid-area:1/1;width:60px;height:60px;pointer-events:none}
-.wr-model{position:relative;max-width:80%;margin-right:auto}
+.wr-dock .wr-composer .wr-add,.wr-dock .wr-photos button{display:grid;place-items:center;min-width:0;min-height:0;border:0;padding:0;border-radius:50%;height:36px;width:36px;background:transparent;color:inherit;cursor:pointer}
+.wr-dock .wr-composer .wr-add:hover{background:var(--brand-soft,#eff6f3)}
+.wr-dock .wr-photos,.wr-photo-note{display:flex;flex:0 0 100%;box-sizing:border-box;gap:12px;padding:4px 8px 6px}
+.wr-photo-note{color:var(--muted,#627069);font-size:13px}
+.wr-photos>div{position:relative;min-width:0}
+.wr-photos img{display:block;width:76px;max-width:100%;aspect-ratio:1;object-fit:cover;border-radius:13px;border:1px solid var(--line,#d7dfda)}
+.wr-dock .wr-photos button{position:absolute;right:-5px;top:-5px;background:#202523;color:white;width:22px;height:22px;border:2px solid var(--surface,#fff)}
+.wr-model{position:relative;min-width:0;max-width:calc(100% - 88px);margin-right:auto}
 .wr-model.wr-model button{display:flex;align-items:center;justify-content:flex-start;margin:0;padding:6px 9px;gap:7px;border:0;border-radius:10px;min-height:34px;min-width:0;color:inherit;background:transparent;cursor:pointer;font-size:13px;font-weight:550}
 .wr-model.wr-model>button{color:var(--muted,#637369);max-width:100%}
 .wr-model button span{text-overflow:ellipsis;overflow:hidden;white-space:nowrap}

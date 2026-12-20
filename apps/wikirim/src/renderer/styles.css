@@ -91,14 +91,6 @@ label{display:block;font-size:14px}h1,h2,h3,p{overflow-wrap:anywhere}h1{font-siz
 .rimi-start .wiki-choices{border:1px solid var(--line);border-radius:18px;padding:6px;margin-top:20px}
 .rimi-account .rimi-log>.muted{text-align:center;font-size:17px;margin:25vh 0 0}
 .rimi-account>p.error{position:absolute;z-index:4;top:90px}
-.account-settings{width:min(416px,92vw);max-height:82dvh;padding:22px;border:1px solid var(--line);border-radius:18px;color:inherit;box-shadow:0 20px 80px #102d2326}
-.account-settings::backdrop{background:#16291f40}
-.account-settings header{display:flex;align-items:center;justify-content:space-between}
-.account-settings header button{display:grid;padding:6px;border:0}
-.account-settings .page-heading{display:none}
-.account-settings .settings .card,.account-settings .sync-panel{margin:0;padding:16px 0;border:0;border-top:1px solid var(--line);border-radius:0}
-.account-settings h2,.account-settings h3{font-size:16px}
-.account-settings .settings button{padding:8px;font-size:13px;margin:4px 5px 0 0}
 .device-model{display:contents}
 .rimi-account .wr-composer textarea[aria-label]{min-height:30px;overflow-y:auto;padding:2px 8px}
 
@@ -111,20 +103,20 @@ label{display:block;font-size:14px}h1,h2,h3,p{overflow-wrap:anywhere}h1{font-siz
 .rimi .relay-request:hover{background:color-mix(in srgb,var(--brand) 14%,transparent)}
 
 .rimi-account:has(.account-settings[open]) .wr-menu{display:none}
-.account-settings header,.account-settings h2,.account-settings h3,.account-settings p,.account-settings button{margin:0}
-.account-settings header{padding-bottom:18px}
-.account-settings header h2{font-size:18px}
-.account-settings .settings .card,.account-settings .sync-panel{padding:16px 0}
-.account-settings :is(.card,.sync-panel){font-size:14px;line-height:1.5}
-.account-settings :is(.card,.sync-panel)>*+*{margin-top:10px}
-.account-settings .settings button,.account-settings .sync-panel button{height:38px;padding:0 12px;font-size:14px;margin:0}
-.account-settings .card>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.account-settings .card label{min-width:0;flex:1}
-.account-settings .card input{margin:4px 0 0;min-width:0}
-.account-settings .card summary{font-size:14px;font-weight:600}
-.account-settings .connection-grid .card{display:grid;grid-template-columns:1fr auto;gap:12px}
-.account-settings .connection-grid .card>*{grid-column:1/-1;margin:0}
-.account-settings .connection-grid .card>h2{grid-column:1}
-.account-settings .connection-grid .card>h2+p{grid-column:2;color:#146650;background:#e9f4ee;border-radius:16px;padding:2px 8px;font-size:12px}
-.account-settings .muted{color:#637369;font-size:13px}
-.account-settings .sync-panel{padding-bottom:0}.account-settings .sync-panel button{margin-top:12px}
+.personal-settings .plan-tag{font-size:12px;font-weight:600;color:#146650;background:#e9f4ee;border-radius:16px;padding:2px 8px}
+.account-settings{box-sizing:border-box;width:min(396px,92vw);max-height:90dvh;overflow:auto;padding:10px;border:1px solid var(--line);border-radius:18px;color:inherit;box-shadow:0 20px 80px #102d2326}
+.account-settings::backdrop{background:#142c243d}
+.account-settings header,.account-settings button,.account-settings .connection-summary{display:flex;align-items:center;gap:12px;margin:0}
+.account-settings header{height:50px;padding:0 5px 0 12px}
+.account-settings h2{font-size:17px;flex:1;margin:0}
+.account-settings button{width:100%;height:46px;padding:0 12px;border:0;border-radius:10px;font-weight:500;color:inherit;font-size:14px}
+.account-settings header button{width:34px;height:34px;justify-content:center;padding:0}
+.account-settings button:hover{background:#f1f5f3}
+.account-settings button:focus-visible{outline-offset:-2px}
+.account-settings .connection-summary{box-sizing:border-box;min-height:48px;margin:4px 4px 8px;padding:8px 12px;background:#f0f6f3;color:#175c48;border-radius:11px;font-size:13px}
+.connection-summary strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.connection-summary svg{flex-shrink:0}
+.connection-summary span,.connection-actions small,.connection-actions button svg:last-child:not(:first-child){margin-left:auto;white-space:nowrap;font-size:13px}
+.connection-actions small,.connection-actions button svg:last-child:not(:first-child){color:#64756e}
+.account-settings .disconnect{color:#b53a36}
+.account-settings .disconnect:hover{background:#fff4f3}

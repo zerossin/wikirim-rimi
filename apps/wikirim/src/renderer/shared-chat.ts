@@ -43,7 +43,7 @@ export function SharedChat({
   const loading = useRef(false);
   const offset = useRef<number | null>(null);
   const follow = useRef(true);
-  const [text, setText] = useState('');
+  const [typing,setTyping] = useState(false);
   const [note, setNote] = useState('');
   const [kind, setKind] = useState('wiki');
   const [model, setModel] = useState('');
@@ -149,7 +149,7 @@ export function SharedChat({
   async function run(action: string, extra: object = {}) {
     if (busy) return;
     const ticket = ++generation.current;
-    if (action === 'send') setSending(text);
+    if (action === 'send') setSending((extra as {text:string}).text);
     setBusy(true);
     setError('');
     try {
@@ -172,8 +172,9 @@ export function SharedChat({
       }
       setData(next);
       if (!local && !next.models.includes(model)) setModel('');
-      if (action === 'send' || next.thread?.id !== thread?.id) setText('');
+      if (next.thread?.id !== thread?.id) setTyping(false);
       if (action === 'remember' || next.thread?.id !== thread?.id) setNote('');
+      return true;
     } catch {
       setError('대화를 새로고침해 연결과 처리 결과를 확인하세요.');
     } finally {
@@ -219,11 +220,12 @@ export function SharedChat({
   ]);
   const button = (label: string, action: () => void, disabled = false) =>
     h('button', { disabled: busy || disabled, onClick: action }, label);
-  function submit() {
+  async function submit(text:string,images?:string[]) {
     if (!thread || busy || pending || !text.trim() || (local && !deviceModel))
       return;
     follow.current = true;
-    void run('send', {
+    return run('send', {
+      ...(images ? {images} : {}),
       requestId: crypto.randomUUID(),
       version: thread.version,
       text,
@@ -261,7 +263,7 @@ export function SharedChat({
         working: !!sending || pending,
         question: sending,
         search: !model,
-        typing: !!text.trim(),
+        typing,
         failed: !!error,
       },
       openWikiSettings && h('button', {type:'button', 'aria-haspopup':'dialog', className:'wr-memory wr-wiki', onClick:openWikiSettings}, h(Trees,{size:17}), '위키 연결 설정', h(ChevronRight,{size:16})),
@@ -350,13 +352,7 @@ export function SharedChat({
                 button('저장', () => void configure('save'), !key.trim()),
               ),
         ),
-        h(
-          'p',
-          null,
-          personal.memory
-            ? '앱을 종료하면 이 기기의 인증 정보가 사라져요.'
-            : '인증 정보는 이 기기에 암호화해 저장해요.',
-        ),
+        personal.memory ? h('p', null, '앱을 종료하면 다시 연결해야 합니다.') : null,
         personalError && h('p', { role: 'alert' }, personalError),
       ),
     !data && error && button('다시 시도', () => void run('open')),
@@ -399,6 +395,7 @@ export function SharedChat({
                     'document',
                     String(c.documentId),
                     c.revisionId,
+                    c.quote,
                   ),
                 review: (id) => void bridge.sharedLink(source, 'change', id, 0),
               }),
@@ -415,8 +412,8 @@ export function SharedChat({
           {
             log,
             follow,
-            text,
-            change: setText,
+            key: thread.id,
+            typing: setTyping,
             send: submit,
             working: !!sending || pending,
             sending: !!sending,
@@ -466,7 +463,7 @@ function planSettings(
       null,
       h('h3', null, h(UserRound, { size: 17 }), 'ChatGPT 구독'),
       personal.linked && h('div', {className:'plan-account'}, h('span',null,personal.email || 'ChatGPT'),h('small',null,'연결됨')),
-      h('p', null, '위키림 패스와 별개로 내 ChatGPT 구독 한도나 크레딧을 사용해요. 질문과 참고 문서는 이 PC에서 OpenAI로 전송하고, 대화는 위키림에 저장해요.'),
+      !personal.linked && h('p', null, 'ChatGPT 한도 사용 · 질문과 참고 문서는 OpenAI로 전송 · 대화는 위키림에 저장'),
       personal.linked &&
         !personal.models.length &&
         h(
@@ -534,12 +531,7 @@ function useDesktopRelay(
       ? h(
           'section',
           null,
-          h('h3', null, h(Monitor, { size: 17 }), '웹·모바일 연결'),
-          h(
-            'p',
-            null,
-            '모델을 선택하면 이 위키를 열어 둔 동안 같은 계정의 웹·모바일 질문을 이 PC에서 처리해요. 위키림 패스가 필요해요.',
-          ),
+          h('h3', null, h(Monitor, { size: 17 }), '웹·모바일 연결', h('small',{className:'plan-tag'},'패스')),
           h(RimiModelPicker, {
             emptyLabel: '웹 연결 꺼짐',
             pickerLabel: '웹에서 사용할 ChatGPT 모델',

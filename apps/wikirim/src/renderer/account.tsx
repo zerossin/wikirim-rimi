@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, SlidersHorizontal, Trees, X } from 'lucide-react';
-import { Settings, syncPanel, type ScreenProps } from './settings.js';
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Copy, Download, Plug, RefreshCw, SlidersHorizontal, Trees, Unplug, X } from 'lucide-react';
+import { type ScreenProps } from './settings.js';
 import { SharedChat } from './shared-chat.js';
 import { sourceKey } from '../features/contracts.js';
 
@@ -41,6 +41,8 @@ function WikiChoices({ state, bridge, run, busy }: ScreenProps) {
 
 export function AccountWorkspace(props: ScreenProps & { error: string }) {
   const { state, busy, run, bridge, error } = props;
+  const [external, setExternal] = useState(false);
+  const [copied, setCopied] = useState('');
   const modal = useRef<HTMLDialogElement>(null);
   const menu = useRef<HTMLDetailsElement>(null);
   const [choosing, setChoosing] = useState(false);
@@ -112,16 +114,44 @@ export function AccountWorkspace(props: ScreenProps & { error: string }) {
       <dialog
         ref={modal}
         className="account-settings"
-        aria-label="위키 연결 설정"
+        aria-labelledby="wiki-settings-title"
+        onClose={() => { setExternal(false); setCopied(''); }}
       >
         <header>
-          <h2>위키 연결 설정</h2>
-          <button aria-label="닫기" onClick={() => modal.current?.close()}>
-            <X size={19} />
-          </button>
+          {external && <button aria-label="뒤로" onClick={() => setExternal(false)}><ArrowLeft size={18}/></button>}
+          <h2 id="wiki-settings-title">{external ? '외부 앱 연결' : '위키 연결 설정'}</h2>
+          <button aria-label="닫기" onClick={() => modal.current?.close()}><X size={18}/></button>
         </header>
-        <Settings {...props} />
-        {active && syncPanel(props)}
+        {external ? <>
+          <p className="connection-summary">외부 앱은 이 PC에 동기화한 문서를 읽습니다.</p>
+          <div className="connection-actions">
+            <button disabled={busy || !active} onClick={() => void run(() => state.syncing ? bridge.pauseSync() : bridge.synchronize())}>
+              <Download size={17}/>{state.syncing ? '동기화 일시 정지' : '문서 동기화'}
+              <small>{state.syncing ? (state.sync?.processed ?? 0) + ' / ' + (state.sync?.total ?? 0) : state.sync?.available && !state.sync.pending ? '완료' : ''}</small>
+            </button>
+            {(['codex','claude'] as const).map(client => (
+              <button key={client} disabled={busy || !state.mcpCommands?.[client]} onClick={() => void run(async () => {
+                await bridge.copyMcpCommand(client);
+                setCopied(client);
+              })}>
+                {copied === client ? <Check size={17}/> : <Copy size={17}/>}
+                {client === 'codex' ? 'Codex' : 'Claude Code'}
+                <small aria-live="polite">{copied === client ? '복사됨' : '등록 명령 복사'}</small>
+              </button>
+            ))}
+          </div>
+        </> : <>
+          <div className="connection-summary">
+            <Trees size={18}/><strong>{active?.title ?? state.serverUrl}</strong>
+            <span>{state.wikiStatus === 'connected' ? '연결됨' : '연결 끊김'}</span>
+          </div>
+          <div className="connection-actions">
+            <button disabled={busy} onClick={() => void run(() => bridge.refreshWikis())}><RefreshCw size={17}/>위키 목록 새로고침</button>
+            <button onClick={() => { setCopied(''); setExternal(true); }}><Plug size={17}/>외부 앱 연결<ChevronRight size={16}/></button>
+            <button className="disconnect" disabled={busy} onClick={() => void run(() => bridge.disconnectWiki())}><Unplug size={17}/>위키림 연결 해제</button>
+          </div>
+        </>}
+        {error && <p role="alert">{error}</p>}
       </dialog>
     </main>
   );

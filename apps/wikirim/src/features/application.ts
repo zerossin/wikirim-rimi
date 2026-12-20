@@ -183,29 +183,42 @@ export class WikirimApplication {
     return !!this.options.planHost && (url === 'https://wikirim.com' ||
       (url === 'http://localhost:18135' && url === process.env.RIMI_F1_ORIGIN));
   }
+  private relayAccount(source: Record<string,unknown>) {
+    const active = this.world.source;
+    if (!active || active.serverId!==source.serverId || active.accountId!==source.accountId) throw new Error('로그인한 계정을 확인하세요.');
+    this.sharedWiki({...active});
+    return active;
+  }
   private relaySession = '';
+  private webModels?: {serverId:unknown;accountId:unknown;models:{id:string;label:string}[]};
   async relay(source:Record<string,unknown>,session:string,model:string,label:string) {
-    const wiki=this.sharedWiki(source);
+    const wiki=positiveId(this.relayAccount(source).viewId);
     if(!this.desktopRelayEnabled() || !/^[a-f0-9-]{36}$/.test(session)) throw new Error();
-    const send=(payload:object)=>this.connection.request('/api/mcp/chat/'+wiki,'POST',payload,['wiki:read','wiki:chat','wiki:propose']);
+    const send=(payload:object)=>this.connection.request('/api/mcp/chat/'+wiki,'POST',{...payload,accountWide:true},['wiki:read','wiki:chat','wiki:propose']);
     if(!model){
       if(this.relaySession===session)this.relaySession='';
       await send({action:'relayStop',session});
       return;
     }
     this.relaySession=session;
-    const result=await send({action:'relayWait',session,label,images:true});
-    this.sharedWiki(source);
+    const catalog=this.webModels;
+    const models=catalog && catalog.serverId===source.serverId && catalog.accountId===source.accountId
+      ? catalog.models.filter(m=>m.id!==model).slice(0,64) : [];
+    const result=await send({action:'relayWait',session,label,images:true,models});
+    this.relayAccount(source);
     if(!result.device||this.relaySession!==session)return;
-    const prompt=result.device as DevicePrompt;
+    const prompt=result.device as DevicePrompt & {model?:string};
+    const target=prompt.model ?? model;
+    if(target!==model && !models.some(m=>m.id===target)) throw new Error('모델을 다시 선택해 주세요.');
     await this.withActivity(async () => {
-      const generated=await this.personal(source).generate('device/chatgpt',model,prompt);
-      this.sharedWiki(source);
+      const generated=await new PersonalModels(this.options,()=>this.relayAccount(source)).generate('device/chatgpt',target,prompt);
+      this.relayAccount(source);
       if(this.relaySession===session)await send({action:'relayReply',session,ticket:prompt.ticket,result:generated});
     });
   }
   async personalSettings(source:Record<string,unknown>,action:string,value:string) {
     const settings = await this.personal(source).configure(action,value);
+    this.webModels={serverId:source.serverId,accountId:source.accountId,models:settings.models};
     return {...settings, webRelay:this.desktopRelayEnabled()};
   }
   async sharedChat(source:Record<string,unknown>,body:Record<string,unknown>) {

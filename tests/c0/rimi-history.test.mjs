@@ -24,3 +24,10 @@ test('Korean particles after bold punctuation preserve emphasis and code', () =>
   assert.match(html, /<code>\*\*15%\*\*를<\/code>/);
   assert.equal(html.match(/<strong>/g)?.length,2);
 });
+
+test('quotes before Hangul, ordered lists and tables render together',()=>{
+ const answer='비전은 **“길을 깔자”**예요.\n\n1. 계획\n2. 개통\n\n| 노선 | 역 |\n| --- | --- |\n| 1호선 | 중앙 |';
+ const html=renderToStaticMarkup(createElement(RimiMessage,{turn:{question:'질문',answer}}));
+ assert.match(html,/<strong>“길을 깔자”<\/strong>예요/);
+ assert.match(html,/<ol>/);assert.match(html,/<table>/);assert.match(html,/<td>중앙<\/td>/);
+});

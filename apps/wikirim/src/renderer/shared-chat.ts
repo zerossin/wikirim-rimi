@@ -28,14 +28,37 @@ import {
 import type { WikirimBridge, SharedState } from '../features/contracts.js';
 import type { SourceScope } from '@companion/core';
 
-export function SharedChat({
-  bridge,
-  source,
-  openWikiSettings,
-}: {
+type ChatProps = {
   openWikiSettings?: () => void;
   bridge: WikirimBridge;
   source: SourceScope;
+};
+export function SharedChat(props: ChatProps) {
+  const {bridge,source}=props;
+  const [accountError,setError]=useState('');
+  const [personal, setPersonal] =
+    useState<Awaited<ReturnType<WikirimBridge['personalSettings']>>>();
+  const relay = useDesktopRelay(bridge, source, personal, setError);
+  useEffect(() => {
+    let live = true;
+    void bridge
+      .personalSettings(source, 'status', '')
+      .then((v) => {
+        if (live) setPersonal(v);
+      })
+      .catch(() => { if (live) setError('개인 AI 연결 정보를 불러오지 못했어요. 위키를 다시 열어 주세요.'); });
+    return () => {
+      live = false;
+    };
+  }, [source.serverId, source.accountId, source.viewId]);
+  return h(WikiChat,{...props, key:JSON.stringify([source.rootId,source.viewId]),personal,setPersonal,relay,accountError});
+}
+
+function WikiChat({bridge,source,openWikiSettings,personal,setPersonal,relay,accountError}:ChatProps & {
+  personal: Awaited<ReturnType<WikirimBridge['personalSettings']>> | undefined;
+  setPersonal:(value:Awaited<ReturnType<WikirimBridge['personalSettings']>>)=>void;
+  relay: ReturnType<typeof useDesktopRelay>;
+  accountError:string;
 }) {
   const [data, setData] = useState<SharedState>();
 
@@ -47,13 +70,12 @@ export function SharedChat({
   const [note, setNote] = useState('');
   const [kind, setKind] = useState('wiki');
   const [model, setModel] = useState('');
-  const [personal, setPersonal] =
-    useState<Awaited<ReturnType<WikirimBridge['personalSettings']>>>();
   const [key, setKey] = useState('');
   const [deviceModel, setDeviceModel] = useState('');
   const local = model.startsWith('device/');
   const [error, setError] = useState('');
-  const relay = useDesktopRelay(bridge, source, personal, setError);
+
+  const [fresh,setFresh]=useState<number>();
   const [sending, setSending] = useState('');
   const [busy, setBusy] = useState(false);
   const settings = useRef<HTMLDialogElement>(null);
@@ -97,18 +119,6 @@ export function SharedChat({
       setBusy(false);
     }
   }
-  useEffect(() => {
-    let live = true;
-    void bridge
-      .personalSettings(source, 'status', '')
-      .then((v) => {
-        if (live) setPersonal(v);
-      })
-      .catch(() => { if (live) setError('개인 AI 연결 정보를 불러오지 못했어요. 위키를 다시 열어 주세요.'); });
-    return () => {
-      live = false;
-    };
-  }, [source.serverId, source.accountId, source.viewId]);
   const thread = data?.thread;
   const pending =
     !!thread?.leaseUntil && Date.parse(thread.leaseUntil) > Date.now();
@@ -170,6 +180,7 @@ export function SharedChat({
         if (generation.current === ticket) setData(fresh);
         return;
       }
+      if (action==='send') setFresh(next.turns.at(-1)?.sequence);
       setData(next);
       if (!local && !next.models.includes(model)) setModel('');
       if (next.thread?.id !== thread?.id) setTyping(false);
@@ -356,7 +367,7 @@ export function SharedChat({
         personalError && h('p', { role: 'alert' }, personalError),
       ),
     !data && error && button('다시 시도', () => void run('open')),
-    error && h('p', { role: 'alert' }, error),
+    (error || accountError) && h('p', { role: 'alert' }, error || accountError),
     data &&
       thread &&
       h(
@@ -388,6 +399,7 @@ export function SharedChat({
               h(RimiMessage, {
                 key: t.sequence,
                 turn: t,
+                animate: fresh===t.sequence,
                 link: (slug) => void bridge.sharedLink(source, 'slug', slug, 0),
                 open: (c) =>
                   void bridge.sharedLink(
@@ -505,7 +517,7 @@ function useDesktopRelay(
         if (running) {
           setSelected('');
           report(
-            '웹 연결이 끊겼어요. 이 위키의 패스와 PC 연결을 확인해 주세요.',
+            '웹 연결이 끊겼어요. 패스와 PC 연결을 확인해 주세요.',
           );
         }
       }
@@ -518,7 +530,6 @@ function useDesktopRelay(
   }, [
     source.serverId,
     source.accountId,
-    source.viewId,
     choice?.id,
     choice?.label,
   ]);

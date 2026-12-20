@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import Markdown from 'react-markdown';
 import gfm from 'remark-gfm';
-import { useState, useRef, useEffect, type ReactNode } from 'react';
+import { useState, useRef, useEffect, useLayoutEffect, type ReactNode } from 'react';
 
 export type Citation = {
   documentId: number;
@@ -360,7 +360,7 @@ export function RimiModelPicker({
       ref={root}
       className="wr-model"
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node)) set(false);
+        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) set(false);
       }}
     >
       <button
@@ -406,6 +406,7 @@ export function RimiModelPicker({
               role="menuitemradio"
               key={id}
               aria-checked={value === id}
+              onMouseDown={e=>e.preventDefault()}
               onClick={() => {
                 choose(id);
                 set(false);
@@ -744,17 +745,69 @@ function koreanStrong() {
     expand(tree);
   };
 }
+// Reveal the already parsed answer so incomplete markdown never flashes on screen.
+function revealAnswer(root: HTMLElement) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const runs: {node:Text; original:string; pieces:string[]; start:number}[] = [];
+  let size = 0;
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko') : undefined;
+  for (let next=walk.nextNode(); next; next=walk.nextNode()) {
+    const node = next as Text;
+    const original = node.data;
+    if (!original.trim()) continue;
+    const pieces = segmenter ? Array.from(segmenter.segment(original),x=>x.segment) : Array.from(original);
+    runs.push({node,original,pieces,start:size});
+    size += pieces.length;
+  }
+  if (!size) return;
+  const blocks = Array.from(root.children) as HTMLElement[];
+  const end = Math.min(2800, 140 + size * 12);
+  const started = performance.now();
+  let frame=0, index=0;
+  for (const run of runs) run.node.data='';
+  for (const block of blocks) block.hidden=true;
+  function finish() {
+    cancelAnimationFrame(frame);
+    for (const block of blocks) block.hidden=false;
+    for (const run of runs) run.node.data=run.original;
+    root.removeEventListener('pointerdown',finish);
+  }
+  function tick(now:number) {
+    const count = Math.max(1,Math.ceil(size*(now-started)/end));
+    if (count>=size) return finish();
+    while (index < runs.length) {
+      const run = runs[index]!;
+      if (count<=run.start) break;
+      const limit = count-run.start;
+      run.node.data=run.pieces.slice(0,limit).join('');
+      if (limit < run.pieces.length) break;
+      index++;
+    }
+    for(const block of blocks) if(block.hidden && block.textContent?.trim()) block.hidden=false;
+    frame=requestAnimationFrame(tick);
+  }
+  root.addEventListener('pointerdown',finish);
+  tick(started);
+  return finish;
+}
+
 function RichText({
+  animate,
   text,
   link,
   cite,
 }: {
   text: string;
   link: (slug: string) => void;
+  animate?: boolean | undefined;
   cite?: (index: number) => ReactNode;
 }) {
+  const root = useRef<HTMLDivElement>(null);
+  const [initial] = useState(animate);
+  useLayoutEffect(()=>{ if(initial && root.current) return revealAnswer(root.current); },[initial,text]);
   return (
-    <div className="wr-md">
+    <div ref={root} className="wr-md">
       <Markdown
         remarkPlugins={[gfm, koreanStrong]}
         skipHtml
@@ -820,6 +873,7 @@ export function RimiOutgoing({
   );
 }
 export function RimiMessage({
+  animate,
   turn,
   open,
   selectedRevision,
@@ -827,6 +881,7 @@ export function RimiMessage({
   link,
 }: {
   turn: Turn;
+  animate?: boolean;
   open: (source: Citation) => void;
   selectedRevision?: number | undefined;
   review: (id: string) => void;
@@ -859,7 +914,7 @@ export function RimiMessage({
           .join('\n\n')}
         date={turn.createdAt}
       >
-        <RichText text={turn.markdown ?? turn.answer} link={link} cite={cite} />
+        <RichText animate={animate} text={turn.markdown ?? turn.answer} link={link} cite={cite} />
         {turn.excerpts?.map((c) => (
           <section
             key={c.revisionId}
@@ -994,6 +1049,7 @@ export const rimiStyles = `.wr-log-frame{position:relative;display:flex;flex-dir
 .wr-turn .wr-row:not(.wr-me){max-width:100%}
 .wr-row:not(.wr-me) .wr-text{background:transparent;padding:4px 0;white-space:normal}
 .wr-md{white-space:normal;line-height:1.7;overflow-wrap:anywhere;min-width:0}
+.wr-md > [hidden]{display:none!important}
 .wr-md :is(p,h1,h2,h3,h4,h5,h6,ul,ol,blockquote,pre,.wr-table){margin:0 0 .8em}
 .wr-md :is(h1,h2,h3,h4,h5,h6){font-size:1.1em;line-height:1.45;font-weight:700;margin:1.15em 0 .4em}
 .wr-md h1{font-size:1.28em}.wr-md h2{font-size:1.18em}

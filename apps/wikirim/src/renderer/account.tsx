@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, ChevronDown, ChevronRight, Copy, Download, Plug, RefreshCw, SlidersHorizontal, Trees, Unplug, X } from 'lucide-react';
 import { type ScreenProps } from './settings.js';
 import { SharedChat } from './shared-chat.js';
-import { sourceKey } from '../features/contracts.js';
+
 
 function WikiChoices({ state, bridge, run, busy }: ScreenProps) {
   return (
@@ -90,7 +90,7 @@ export function AccountWorkspace(props: ScreenProps & { error: string }) {
       )}
       {active && state.source ? (
         <SharedChat
-          key={sourceKey(state.source)}
+          key={JSON.stringify([state.source.serverId,state.source.accountId])}
           openWikiSettings={() => modal.current?.showModal()}
           bridge={bridge}
           source={state.source}

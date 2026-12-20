@@ -23,7 +23,7 @@ export interface SharedState {
   desktopRequested?:boolean;
   thread?: SharedThread; threads: SharedThread[]; models:string[];
   notes:{id:string;kind:string;text:string}[];
-  turns:{createdAt?:string;citations?:import('@companion/core/react').Citation[];status?:string;sequence:number;question:string;answer:string;changeId?:string;
+  turns:{createdAt?:string;citations?:import('@companion/core/react').Citation[];status?:string;sequence:number;helpful?:boolean|null;feedbackComment?:string|null;hidden?:boolean;question:string;answer:string;changeId?:string;
     sources:{documentId:number;revisionId:number}[];
     trace?:{model:string;elapsedMs:number;inputTokens:number;outputTokens:number;warnings:string[]}}[];
 }

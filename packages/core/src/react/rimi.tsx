@@ -5,7 +5,7 @@ import {
   Settings,
   Search,
   Sparkles,
-  Copy,
+  Copy, ThumbsUp, ThumbsDown,
   ChevronLeft,
   Plus,
   NotebookText,
@@ -28,6 +28,9 @@ export type Citation = {
   quote?: string;
 };
 type Turn = {
+  helpful?: boolean|null;
+  feedbackComment?: string|null;
+  hidden?:boolean;
   historical?: boolean;
   question: string;
   answer: string;
@@ -530,11 +533,13 @@ function Bubble({
   mine,
   text,
   date,
+  actions,
   children,
 }: {
   mine?: boolean;
   text: string;
   date?: string | undefined;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const [result, set] = useState('');
@@ -561,7 +566,7 @@ function Bubble({
         >
           <Copy size={16} aria-hidden="true" />
         </button>
-        <span role="status">{result}</span>
+        {actions}<span role="status">{result}</span>
         {date && (
           <time dateTime={date} title={new Date(date).toLocaleString('ko-KR')}>
             {new Date(date).toLocaleTimeString('ko-KR', {
@@ -745,50 +750,65 @@ function koreanStrong() {
     expand(tree);
   };
 }
-// Reveal the already parsed answer so incomplete markdown never flashes on screen.
+type RevealStep={at:number;show:()=>void};
+function prepareWords(block: HTMLElement, time:number, steps:RevealStep[], restore:(()=>void)[]) {
+  const walk=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
+  for (let next=walk.nextNode();next;next=walk.nextNode()) {
+    const node=next as Text;
+    const text=node.data;
+    if(!text.trim()) continue;
+    const holder=document.createElement('span');
+    node.before(holder);
+    node.data='';
+    restore.push(()=>{node.data=text;holder.remove()});
+    for(const word of text.match(/\s+|\S+\s*/gu) ?? []) {
+      steps.push({at:time,show:()=>{
+        const span=document.createElement('span');
+        span.textContent=word;
+        holder.append(span);
+        span.animate([{opacity:0},{opacity:1}],{duration:145,easing:'ease-out'});
+      }});
+      if(word.trim()) time+=Math.min(90,25+word.length*8)+(/[.!?。！？]$/u.test(word.trim())?65:0);
+    }
+  }
+  return time;
+}
+// Animate complete words after parsing. Keep links, tables and code intact.
 function revealAnswer(root: HTMLElement) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const runs: {node:Text; original:string; pieces:string[]; start:number}[] = [];
-  let size = 0;
-  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko') : undefined;
-  for (let next=walk.nextNode(); next; next=walk.nextNode()) {
-    const node = next as Text;
-    const original = node.data;
-    if (!original.trim()) continue;
-    const pieces = segmenter ? Array.from(segmenter.segment(original),x=>x.segment) : Array.from(original);
-    runs.push({node,original,pieces,start:size});
-    size += pieces.length;
-  }
-  if (!size) return;
   const blocks = Array.from(root.children) as HTMLElement[];
-  const end = Math.min(2800, 140 + size * 12);
-  const started = performance.now();
-  let frame=0, index=0;
-  for (const run of runs) run.node.data='';
-  for (const block of blocks) block.hidden=true;
-  function finish() {
-    cancelAnimationFrame(frame);
-    for (const block of blocks) block.hidden=false;
-    for (const run of runs) run.node.data=run.original;
-    root.removeEventListener('pointerdown',finish);
+  const steps: RevealStep[] = [];
+  const restore: (()=>void)[] = [];
+  let time=0;
+  for (const block of blocks) {
+    const atomic=block.matches('pre,.wr-table') || !!block.querySelector('table,pre');
+    block.hidden=true;
+    steps.push({at:time,show:()=>{
+      block.hidden=false;
+      if(atomic) block.animate([{opacity:0},{opacity:1}],{duration:145,easing:'ease-out'});
+    }});
+    if (!atomic) time=prepareWords(block,time,steps,restore);
+    time+=atomic?165:55;
   }
-  function tick(now:number) {
-    const count = Math.max(1,Math.ceil(size*(now-started)/end));
-    if (count>=size) return finish();
-    while (index < runs.length) {
-      const run = runs[index]!;
-      if (count<=run.start) break;
-      const limit = count-run.start;
-      run.node.data=run.pieces.slice(0,limit).join('');
-      if (limit < run.pieces.length) break;
-      index++;
-    }
-    for(const block of blocks) if(block.hidden && block.textContent?.trim()) block.hidden=false;
+  const pace=Math.max(1,time/3000);
+  const start=performance.now();
+  let frame=0,index=0,done=false;
+  function finish(){
+    if(done)return;
+    done=true;
+    cancelAnimationFrame(frame);
+    root.removeEventListener('pointerdown',finish);
+    for(const block of blocks) block.hidden=false;
+    for(const reset of restore) reset();
+  }
+  function tick(now:number){
+    const elapsed=now-start;
+    while(index<steps.length && steps[index]!.at<=elapsed*pace) steps[index++]!.show();
+    if(elapsed>=time/pace+145) return finish();
     frame=requestAnimationFrame(tick);
   }
   root.addEventListener('pointerdown',finish);
-  tick(started);
+  tick(start);
   return finish;
 }
 
@@ -872,7 +892,46 @@ export function RimiOutgoing({
     </article>
   );
 }
+type Feedback = (helpful:boolean|null,comment?:string)=>Promise<unknown>;
+function useRating(turn:Turn, send?:Feedback) {
+  const [value,set]=useState(turn.helpful);
+  const [editing,edit]=useState(false);
+  const [comment,write]=useState(turn.feedbackComment ?? '');
+  const [busy,wait]=useState(false);
+  const [failed,fail]=useState(false);
+  useEffect(()=>set(turn.helpful),[turn.helpful]);
+  async function submit(next:boolean|null, note?:string) {
+    if(!send || busy) return;
+    wait(true);
+    fail(false);
+    try {
+      if(!await send(next,note)) { fail(true); return; }
+      set(next);
+      write(note ?? '');
+      edit(next===false && note===undefined);
+    } catch { fail(true); } finally { wait(false); }
+  }
+  if(!send || turn.hidden) return {};
+  return {
+    actions: [true,false].map(up=>{
+      const Icon=up?ThumbsUp:ThumbsDown;
+      const label=up?'좋아요':'싫어요';
+      return <button type="button" key={label} title={label} aria-label={label} aria-pressed={value===up} disabled={busy}
+        onClick={()=>void submit(value===up?null:up)}><Icon size={16} /></button>;
+    }),
+    form: <>
+      {editing && <form className="wr-opinion" onSubmit={e=>{e.preventDefault();void submit(false,comment.trim());}}>
+        <textarea rows={2} maxLength={600} placeholder="어떤 점이 아쉬웠나요? (선택)" aria-label="의견" value={comment} onChange={e=>write(e.target.value)} />
+        <div><button type="button" onClick={()=>edit(false)}>닫기</button>
+        <button type="submit" disabled={busy || !comment.trim()}>의견 보내기</button></div>
+      </form>}
+      {failed && <small role="alert">평가를 저장하지 못했어요. 다시 시도해 주세요.</small>}
+    </>,
+  };
+}
+
 export function RimiMessage({
+  feedback,
   animate,
   turn,
   open,
@@ -880,6 +939,7 @@ export function RimiMessage({
   review,
   link,
 }: {
+  feedback?: Feedback;
   turn: Turn;
   animate?: boolean;
   open: (source: Citation) => void;
@@ -887,6 +947,7 @@ export function RimiMessage({
   review: (id: string) => void;
   link: (slug: string) => void;
 }) {
+  const rating=useRating(turn,feedback);
   const refs = turn.citations ?? [];
   function cite(i: number) {
     const ref = refs[i];
@@ -912,6 +973,7 @@ export function RimiMessage({
         ]
           .filter(Boolean)
           .join('\n\n')}
+        actions={rating.actions}
         date={turn.createdAt}
       >
         <RichText animate={animate} text={turn.markdown ?? turn.answer} link={link} cite={cite} />
@@ -956,6 +1018,7 @@ export function RimiMessage({
           <small className="wr-historical">이 답변은 문서가 수정되기 전의 판을 참고했어요.</small>
         )}
       </Bubble>
+      {rating.form}
     </article>
   );
 }
@@ -1087,6 +1150,13 @@ export const rimiStyles = `.wr-log-frame{position:relative;display:flex;flex-dir
 .wr-turn .wr-row sup button{line-height:1.45;min-height:22px;min-width:25px;justify-content:center}
 .wr-turn .wr-row .wr-link{display:flex;white-space:normal;text-align:left;margin-top:9px;padding:8px;background:var(--surface,Canvas);border-radius:10px;font-size:14px}
 .wr-info{display:flex;align-items:center;position:absolute;bottom:0;height:28px;gap:5px;font-size:12px;color:var(--muted,#737e7b);white-space:nowrap;opacity:0;transition:opacity .14s}
+.wr-turn .wr-info button[aria-pressed=true],.wr-turn .wr-info button:hover{background:var(--hover,#eaf3ef);color:var(--brand,#146c55);border-radius:50%}
+.wr-turn .wr-opinion{margin:8px 0 0;padding:12px;border:1px solid var(--line,#d6dfda);border-radius:16px}
+.wr-opinion textarea{display:block;font:inherit;font-size:14px;width:100%;resize:vertical;color:inherit;background:none;border:none}
+.wr-opinion>div{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+.wr-turn .wr-opinion button{font-size:13px;border-radius:18px;padding:6px 12px}
+.wr-turn .wr-opinion button[type=submit]{background:var(--brand,#146c55);color:white}
+.wr-opinion button:disabled{opacity:.5}
 .wr-me .wr-info{right:0}
 .wr-row:hover .wr-info,.wr-row:focus-within .wr-info{opacity:1}
 .wr-turn .wr-info button{height:28px;width:28px;justify-content:center;color:inherit}

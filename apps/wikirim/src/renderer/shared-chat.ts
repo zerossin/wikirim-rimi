@@ -399,6 +399,7 @@ function WikiChat({bridge,source,openWikiSettings,personal,setPersonal,relay,acc
               h(RimiMessage, {
                 key: t.sequence,
                 turn: t,
+                feedback: (helpful,comment) => run('feedback',{sequence:t.sequence,helpful,comment}),
                 animate: fresh===t.sequence,
                 link: (slug) => void bridge.sharedLink(source, 'slug', slug, 0),
                 open: (c) =>
@@ -497,34 +498,53 @@ function needsModelName(model: string) {
   return model === 'device/openai' || model === 'device/ollama';
 }
 
+function readModel(key:string) {
+  try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
+}
+
 function useDesktopRelay(
   bridge: WikirimBridge,
   source: SourceScope,
   personal: Awaited<ReturnType<WikirimBridge['personalSettings']>> | undefined,
   report: (message: string) => void,
 ) {
-  const [selected, setSelected] = useState('');
+  const key = JSON.stringify(['rimi.webModel',source.serverId,source.accountId,personal?.email]);
+  const [saved, save] = useState<{key:string; model:string}>();
+  const [retrying,retry] = useState(false);
+  const selected = saved?.key === key ? saved.model : readModel(key);
+  function setSelected(model:string) {
+    save({key,model});
+    retry(false);
+    try {
+      if(model) localStorage.setItem(key,model);
+      else localStorage.removeItem(key);
+    } catch { if(model) report('이 기기에 모델 선택을 저장하지 못했어요.'); }
+  }
   const choice = personal?.webRelay ? personal.models.find((m) => m.id === selected) : undefined;
   useEffect(() => {
     if (!choice) return;
     let running = true;
     const session = crypto.randomUUID();
+    let delay=1000;
+    let timer: ReturnType<typeof setTimeout>;
     const listen = async () => {
       try {
-        while (running)
-          await bridge.relay(source, session, choice.id, choice.label);
+        await bridge.relay(source,session,choice.id,choice.label);
+        if(!running) return;
+        retry(false);
+        delay=1000;
+        void listen();
       } catch {
-        if (running) {
-          setSelected('');
-          report(
-            '웹 연결이 끊겼어요. 패스와 PC 연결을 확인해 주세요.',
-          );
-        }
+        if(!running) return;
+        retry(true);
+        timer=setTimeout(listen,delay);
+        delay=Math.min(delay*2,30000);
       }
     };
     void listen();
     return () => {
       running = false;
+      clearTimeout(timer);
       void bridge.relay(source, session, '', choice.label).catch(() => {});
     };
   }, [
@@ -554,6 +574,7 @@ function useDesktopRelay(
             ),
             choose: setSelected,
           }),
+          retrying && choice && h('small',{role:'status'},'웹에 다시 연결하는 중…'),
           choice && h('button', { onClick: stop }, '웹 연결 끄기'),
         )
       : null,

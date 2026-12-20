@@ -213,7 +213,7 @@ export class WikirimApplication {
     await this.withActivity(async () => {
       const generated=await new PersonalModels(this.options,()=>this.relayAccount(source)).generate('device/chatgpt',target,prompt);
       this.relayAccount(source);
-      if(this.relaySession===session)await send({action:'relayReply',session,ticket:prompt.ticket,result:generated});
+      if(this.relaySession===session)await send({action:'relayReply',session,ticket:prompt.ticket,result:{...generated,responseModel:target}});
     });
   }
   async personalSettings(source:Record<string,unknown>,action:string,value:string) {
@@ -223,7 +223,7 @@ export class WikirimApplication {
   }
   async sharedChat(source:Record<string,unknown>,body:Record<string,unknown>) {
     const wiki=this.sharedWiki(source);
-    if(!['open','read','remember','forget','send','delete'].includes(String(body.action))) throw new Error('허용되지 않은 요청입니다.');
+    if(!['open','read','remember','forget','feedback','send','delete'].includes(String(body.action))) throw new Error('허용되지 않은 요청입니다.');
     const {deviceModel,...wire}=body;
     delete wire.desktopReady;
     const send=async (payload:object)=>{
@@ -244,7 +244,7 @@ export class WikirimApplication {
       let generated;
       try {generated=await this.personal(source).generate(provider,String(deviceModel),prompt);}
       catch {await send({...reply,result:null}).catch(()=>{});throw new Error('개인 모델 연결을 확인하세요.');}
-      result=await send({...reply,result:generated});
+      result=await send({...reply,result:{...generated,responseModel:String(deviceModel)}});
     }
     return result;
   }

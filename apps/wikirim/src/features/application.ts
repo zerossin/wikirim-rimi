@@ -239,12 +239,12 @@ export class WikirimApplication {
     let result=await send(wire);
     for(let round=0;result.device;round++){
       const prompt=result.device as DevicePrompt;
-      if(!local || typeof prompt.ticket!=='string' || round>=5) throw new Error();
+      if(!local || typeof prompt.ticket!=='string' || round>=9) throw new Error();
       const reply={action:'deviceReply',ticket:prompt.ticket};
       let generated;
       try {generated=await this.personal(source).generate(provider,String(deviceModel),prompt);}
       catch {await send({...reply,result:null}).catch(()=>{});throw new Error('개인 모델 연결을 확인하세요.');}
-      result=await send({...reply,result:{...generated,responseModel:String(deviceModel)}});
+      result=await send({...reply,result:{...generated,maxRounds:9,responseModel:String(deviceModel)}});
     }
     return result;
   }

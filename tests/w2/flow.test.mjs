@@ -490,12 +490,13 @@ test('개인 모델 추론은 명시적으로 선택한 기기에서만 실행�
   };
   f.application.connection.request=async (_path,_method,body)=>{
     requests.push(body);
-    if(body.action==='deviceReply')return {turns:[body.result]};
+    if(body.action==='deviceReply' && requests.filter(r=>r.action==='deviceReply').length===9)return {turns:[body.result]};
     return {device:{ticket:'test',messages:[],tools:[]}};
   };
   await assert.rejects(f.application.sharedChat(source,{action:'read'}));
   const result=await f.application.sharedChat(source,{action:'send',model:'device/openai',deviceModel:'example'});
   assert.equal(result.turns[0].message.content,'검증');
+  assert.equal(result.turns[0].maxRounds,9);
   assert(!JSON.stringify(requests).includes(apiKey));
   assert(!JSON.stringify(requests).includes('deviceModel'));
   assert.equal((await f.application.personalSettings(source,'forget','')).api,false);

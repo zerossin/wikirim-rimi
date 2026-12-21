@@ -965,7 +965,7 @@ export function RimiMessage({
   }
   return (
     <article className="wr-turn">
-      <Question text={turn.question} link={link} />
+      {turn.question && <Question text={turn.question} link={link} />}
       <Bubble
         text={[
           turn.markdown ?? turn.answer,

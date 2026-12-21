@@ -89,3 +89,18 @@ test('photos are sent as inline image inputs for plan and API, never external li
    assert.throws(()=>bodyFor('https://example.org/image',plan));
  }
 });
+
+test('stopping a wiki task aborts inference and prevents dispatch after a late model lookup', async () => {
+  const prompt={ticket:'sample',messages:[],tools:[]};
+  const cancel=new AbortController();
+  let calls=0;
+  const transport=async (_url, init)=>{
+    calls++;
+    return new Promise((_,reject)=>init.signal.addEventListener('abort',()=>reject(init.signal.reason),{once:true}));
+  };
+  const active=inferOnDevice(prompt,'device/openai','chosen','test-key',transport,cancel.signal);
+  cancel.abort();
+  await assert.rejects(active,{name:'AbortError'});
+  await assert.rejects(inferOnDevice(prompt,'device/chatgpt','chosen','test-key',transport,cancel.signal),{name:'AbortError'});
+  assert.equal(calls,1);
+});

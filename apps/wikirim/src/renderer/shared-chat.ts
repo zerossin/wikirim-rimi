@@ -12,7 +12,7 @@ import {
 import {
   RimiModelPicker,
   RimiHeader,
-  RimiComposer,
+  RimiComposer, useRimiRun,
   RimiMemory,
   RimiMessage,
   RimiOutgoing,
@@ -156,6 +156,10 @@ function WikiChat({bridge,source,openWikiSettings,personal,setPersonal,relay,acc
       offset.current = null;
     } else if (follow.current) el.scrollTop = el.scrollHeight;
   }, [first, thread?.version, sending, pending]);
+  const running = useRimiRun<SharedState>(
+    requestId => bridge.sharedChat(source,{action:'interrupt',threadId:thread?.id,version:thread?.version,requestId}),
+    setData,thread?.activeRequestId,
+  );
   async function run(action: string, extra: object = {}) {
     if (busy) return;
     const ticket = ++generation.current;
@@ -163,13 +167,15 @@ function WikiChat({bridge,source,openWikiSettings,personal,setPersonal,relay,acc
     setBusy(true);
     setError('');
     try {
-      const next = await bridge.sharedChat(source, {
+      const request = () => bridge.sharedChat(source, {
         action,
         threadId: thread?.id,
         ...extra,
         ...(local && action === 'send' ? { deviceModel } : {}),
       });
+      const next=action==='send' ? await running.send((extra as {requestId:string}).requestId,request) : await request();
       if (generation.current !== ticket) return;
+      if (next.interrupted) {setData(next);return false;}
       if (action === 'delete') {
         setOlder([]);
         setNote('');
@@ -428,6 +434,9 @@ function WikiChat({bridge,source,openWikiSettings,personal,setPersonal,relay,acc
             key: thread.id,
             typing: setTyping,
             send: submit,
+            stop:sending || thread.activeRequestId ? running.stop : undefined,
+            stopping:running.stopping,
+            canResume:data?.canResume,
             working: !!sending || pending,
             sending: !!sending,
             question: sending,

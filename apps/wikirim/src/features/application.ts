@@ -211,7 +211,10 @@ export class WikirimApplication {
     const target=prompt.model ?? model;
     if(target!==model && !models.some(m=>m.id===target)) throw new Error('모델을 다시 선택해 주세요.');
     await this.withActivity(async () => {
-      const generated=await new PersonalModels(this.options,()=>this.relayAccount(source)).generate('device/chatgpt',target,prompt);
+      const modelsForDevice=new PersonalModels(this.options,()=>this.relayAccount(source));
+      const generated=await watchedInference(prompt,()=>send({action:'relayWatch',session,ticket:prompt.ticket}),
+        signal=>modelsForDevice.generate('device/chatgpt',target,prompt,signal));
+      if (!generated) return;
       this.relayAccount(source);
       if(this.relaySession===session)await send({action:'relayReply',session,ticket:prompt.ticket,result:{...generated,responseModel:target}});
     });
@@ -223,7 +226,7 @@ export class WikirimApplication {
   }
   async sharedChat(source:Record<string,unknown>,body:Record<string,unknown>) {
     const wiki=this.sharedWiki(source);
-    if(!['open','read','remember','forget','feedback','send','delete'].includes(String(body.action))) throw new Error('허용되지 않은 요청입니다.');
+    if(!['open','read','remember','forget','feedback','send','delete','interrupt'].includes(String(body.action))) throw new Error('허용되지 않은 요청입니다.');
     const {deviceModel,...wire}=body;
     delete wire.desktopReady;
     const send=async (payload:object)=>{
@@ -242,7 +245,11 @@ export class WikirimApplication {
       if(!local || typeof prompt.ticket!=='string' || round>=9) throw new Error();
       const reply={action:'deviceReply',ticket:prompt.ticket};
       let generated;
-      try {generated=await this.personal(source).generate(provider,String(deviceModel),prompt);}
+      try {
+        generated=await watchedInference(prompt,()=>send({action:'deviceWatch',ticket:prompt.ticket}),
+          signal=>this.personal(source).generate(provider,String(deviceModel),prompt,signal));
+        if(!generated) return {...await send({action:'read',threadId:wire.threadId}),interrupted:true};
+      }
       catch {await send({...reply,result:null}).catch(()=>{});throw new Error('개인 모델 연결을 확인하세요.');}
       result=await send({...reply,result:{...generated,maxRounds:9,responseModel:String(deviceModel)}});
     }
@@ -413,5 +420,19 @@ export class WikirimApplication {
   }
   async close(): Promise<void> {
     await this.transition(); await this.world.closeRemote(); this.connection.close(); this.unsubscribeAuth(); this.closed = true; this.listeners.clear();
+  }
+}
+
+async function watchedInference<T>(prompt: DevicePrompt, watch:()=>Promise<Record<string,unknown>>, infer:(signal:AbortSignal)=>Promise<T>) {
+  const cancel=new AbortController();
+  if(prompt.interruptible) void watch().then(state=>{
+    if(state.interrupted===true)cancel.abort();
+  }).catch(()=>{ /* Older servers may finish a ticket before its watcher arrives. */ });
+  try {
+    const result=await infer(cancel.signal);
+    return cancel.signal.aborted ? undefined : result;
+  } catch(error) {
+    if(!cancel.signal.aborted) throw error;
+    return undefined;
   }
 }

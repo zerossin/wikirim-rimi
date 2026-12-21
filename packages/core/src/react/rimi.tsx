@@ -1,6 +1,6 @@
 import {
   X,
-  ArrowUp,
+  ArrowUp, Square, Play,
   ArrowDown,
   Settings,
   Search,
@@ -157,11 +157,55 @@ function usePhotos() {
   return {photos,setPhotos,error,setError,processing,add,input};
 }
 
+type Running<T> = { id: string; resolve:(result:T)=>void; stopping?: Promise<T> };
+/** An interrupt travels independently of the blocked send. Whichever response
+ * settles first wins, so a late provider result cannot replace a newer turn. */
+export function useRimiRun<T extends { interrupted?: boolean }>(
+  interrupt: (id:string)=>Promise<T>, refresh: (state:T)=>void, remote?: string,
+) {
+  const current = useRef<Running<T> | undefined>(undefined);
+  const [stopping,setStopping] = useState(false);
+  async function send(id:string, request:()=>Promise<T>) {
+    let resolve!: (result:T)=>void;
+    const stopped = new Promise<T>(done=>{resolve=done});
+    const run:Running<T> = {id,resolve};
+    current.current = run;
+    try {
+      return await Promise.race([request().catch(e=>{
+        if(run.stopping) return run.stopping;
+        throw e;
+      }),stopped]);
+    } finally {
+      if(current.current===run) current.current=undefined;
+    }
+  }
+  async function stop() {
+    const run=current.current;
+    const id=run?.id ?? remote;
+    if(!id || stopping || run?.stopping) return;
+    setStopping(true);
+    try {
+      const request=interrupt(id);
+      if(run) run.stopping=request;
+      const data=await request;
+      if(run) run.resolve(data);
+      else refresh(data);
+    } finally {
+      if(run) delete run.stopping;
+      setStopping(false);
+    }
+  }
+  return {send, stop, stopping};
+}
+
 type ComposerProps = Parameters<typeof RimiModelPicker>[0] & {
   log: { current: HTMLDivElement | null };
   follow: { current: boolean };
   typing: (active:boolean) => void;
   send: (question:string, images?:string[]) => Promise<boolean | undefined>;
+  stop?: (() => Promise<void>) | undefined;
+  stopping?: boolean;
+  canResume?: boolean | undefined;
   working: boolean;
   sending: boolean;
   question: string;
@@ -173,6 +217,7 @@ export function RimiComposer({
   follow,
   typing,
   send,
+  stop, stopping, canResume,
   working,
   sending,
   question,
@@ -228,9 +273,15 @@ export function RimiComposer({
       });
   };
   const unsupported = photos.length > 0 && !/^(device\/|relay\/|openai\/)/.test(picker.value);
+  const [stopError,setStopError] = useState(false);
+  const [submitted,setSubmitted] = useState('');
+  const resumeVisible = canResume && !working && photos.length===0 &&
+    (!text.trim() || (submitted===text && /^(?:\/(?:goal|목표|resume)(?:\s|$)|작업 재개$)/i.test(text.trim())));
+  useEffect(()=>{if(!working) setStopError(false)},[working]);
   const locked = blocked || working || processing || unsupported || (!text.trim() && !photos.length);
   async function submit() {
     if (locked) return;
+    setSubmitted(text);
     if (await send(text.trim() || '사진을 설명해 줘',photos.length ? photos : undefined)) {
       setPhotos([]); setText(''); setError(''); typing(false);
     }
@@ -268,6 +319,7 @@ export function RimiComposer({
         {!sending && photos.length>0 && <div className="wr-photos">{photos.map((src,i)=>
           <div key={i}><img src={src} alt={'첨부 사진 '+(i+1)}/>
           <button type="button" aria-label={'사진 '+(i+1)+' 삭제'} onClick={()=>{setPhotos(photos.filter((_,j)=>j!==i));setError('')}}><X size={14}/></button></div>)}</div>}
+        {stopError && <small className="wr-photo-note" role="alert">중지하지 못했어요. 다시 시도해 주세요.</small>}
         {(error || unsupported || processing) && <small role="status" className="wr-photo-note">{error || (processing?'사진 준비 중…':'사진을 보려면 AI 모델을 선택해 주세요.')}</small>}
         <textarea
           rows={1}
@@ -291,9 +343,20 @@ export function RimiComposer({
         <button className="wr-add" type="button" title="사진 첨부" aria-label="사진 첨부" disabled={working||processing||photos.length===3} onClick={()=>input.current?.click()}><Plus size={21}/></button>
         <RimiModelPicker {...picker} />
         {children}
-        <button className="wr-send" aria-label="보내기" disabled={locked}>
-          <ArrowUp size={21} />
-        </button>
+        {resumeVisible && (
+          <button className="wr-resume" type="button" aria-label="작업 재개" title="작업 재개" disabled={blocked || processing}
+            onClick={()=>void send('작업 재개').then(done=>{if(done){setText('');typing(false);}})}><Play size={14}/><span>작업 재개</span></button>
+        )}
+        {working && stop ? (
+          <button type="button" className="wr-send" aria-label="응답 중지" title="응답 중지"
+            disabled={stopping} onClick={()=>{setStopError(false);void stop().catch(()=>setStopError(true))}}>
+            <Square size={15} fill="currentColor" />
+          </button>
+        ) : (
+          <button type="submit" className="wr-send" aria-label="보내기" disabled={locked}>
+            <ArrowUp size={21} />
+          </button>
+        )}
       </form>
     </div>
   );
@@ -1033,6 +1096,16 @@ export const rimiStyles = `.wr-log-frame{position:relative;display:flex;flex-dir
 .wr-dock .wr-composer:focus-within{border-color:var(--brand,#176b56)}
 .wr-dock .wr-composer textarea[aria-label]{flex:0 0 100%;width:100%;padding:2px 8px;min-height:28px;margin:0;line-height:24px;font-size:16px;box-sizing:border-box;field-sizing:content;max-height:96px;border:0;outline:none;background:transparent;color:inherit;resize:none;border-radius:0}
 .wr-dock .wr-composer button.wr-send{display:grid;place-items:center;width:40px;height:40px;margin:0 0 0 auto;padding:0;border:0;border-radius:50%;background:var(--brand,#176b56);color:var(--on-brand,#fff)}
+.wr-dock .wr-composer .wr-resume+button.wr-send{margin-left:0}
+.wr-dock .wr-composer:has(.wr-resume) .wr-model{max-width:calc(100% - 188px)}
+@media(max-width:480px){
+  .wr-dock .wr-composer:has(.wr-resume) .wr-model{max-width:calc(100% - 135px)}
+  .wr-dock .wr-composer button.wr-resume span{display:none}
+  .wr-dock .wr-composer button.wr-resume svg{width:18px;height:18px}
+}
+.wr-dock .wr-composer button.wr-resume{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:18px;font:inherit;font-size:13px;font-weight:600;background:transparent;color:var(--brand,#176b56);padding:7px 9px;white-space:nowrap}
+.wr-dock .wr-composer button.wr-resume:hover{background:color-mix(in srgb,currentColor 8%,transparent)}
+.wr-dock .wr-composer .wr-send:enabled:hover{filter:brightness(.92)}
 .wr-dock .wr-composer .wr-send:disabled{opacity:.45;cursor:default}
 .wr-dock button.wr-latest{display:grid;place-items:center;position:absolute;z-index:2;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);background:var(--surface,#fff);color:var(--ink,#1c3029);box-shadow:0 2px 7px #11231c14;border:1px solid var(--line,#d7dfda);border-radius:99px;min-width:36px;min-height:36px;height:36px;padding:0 9px;margin:0}
 .wr-dock button.wr-latest:hover{background:var(--brand-soft,#eff6f3)}

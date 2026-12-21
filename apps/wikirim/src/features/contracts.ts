@@ -18,8 +18,9 @@ export interface WikiComparison extends Comparison {
   readonly status: string;
   readonly syntaxVersion: number;
 }
-type SharedThread = {id:string;version:number;updatedAt:string;leaseUntil:string|null};
+type SharedThread = {activeRequestId?:string;id:string;version:number;updatedAt:string;leaseUntil:string|null};
 export interface SharedState {
+  interrupted?: boolean; canResume?:boolean;
   desktopRequested?:boolean;
   thread?: SharedThread; threads: SharedThread[]; models:string[];
   notes:{id:string;kind:string;text:string}[];

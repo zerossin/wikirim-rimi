@@ -2,7 +2,7 @@ type Tool = { name: string; description: string; parameters: object };
 type Message = { images?: string[]; role: string; content: string; tool_calls?: {function: {name: string; arguments: object}}[] };
 type ResponseOutput = { type: string; name?: string; arguments?: string; content?: {type:string; text:string}[] };
 type Completed = { status: string; output: ResponseOutput[]; usage?: {input_tokens: number; output_tokens: number} };
-export type DevicePrompt = { ticket: string; messages: Message[]; tools: {function: Tool}[] };
+export type DevicePrompt = { interruptible?:boolean; ticket: string; messages: Message[]; tools: {function: Tool}[] };
 
 function messageContent(msg:Message) {
   if (!msg.images) return msg.content;
@@ -64,9 +64,11 @@ async function completed(response: Response): Promise<Completed> {
   } finally { await reader.cancel().catch(()=>{}); }
 }
 
-export async function inferOnDevice(prompt:DevicePrompt, provider:string, model:string, key:string, transport = fetch) {
+export async function inferOnDevice(prompt:DevicePrompt, provider:string, model:string, key:string, transport = fetch, cancel?:AbortSignal) {
   if (!/^[\w.:/-]{1,96}$/.test(model) || !Array.isArray(prompt.messages) || !Array.isArray(prompt.tools)) throw new Error('모델을 확인하세요.');
-  const init = {method:'POST',redirect:'error' as const,signal:AbortSignal.timeout(95_000)};
+  const timeout=AbortSignal.timeout(95_000);
+  const init = {method:'POST',redirect:'error' as const,signal:cancel ? AbortSignal.any([cancel,timeout]) : timeout};
+  init.signal.throwIfAborted();
   if (provider === 'device/ollama') {
     const result = await transport('http://127.0.0.1:11434/api/chat',{...init,headers:{'Content-Type':'application/json'},
       body:JSON.stringify({model,messages:prompt.messages.map(m=>m.images?{...m,images:m.images.map(src=>src.slice(23))}:m),tools:prompt.tools,stream:false,options:{num_predict:2048}})});

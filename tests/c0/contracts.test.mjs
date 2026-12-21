@@ -20,7 +20,7 @@ test('빌드한 세 진입점은 Node에서 로드되고 내부 진입점은 차
     const expected = {
       '@companion/core': ['ApprovalLedger', 'McpConnection', 'OAuthConnection', 'SyncRequestError', 'abortable', 'createCodexProvider', 'createToolRegistry', 'inferOnDevice', 'installationId', 'openLocalToolHost', 'openLocalToolStore', 'openSqliteMemoryStore', 'openSqliteRetrievalService', 'openSqliteSyncEngine', 'planCatalog', 'renewPlan', 'responseBody', 'revokePlan', 'runLocalMcpClient', 'runLocalMcpServer', 'signInPlan'],
       '@companion/core/electron': ['UpdateController', 'bindCompanionUpdates', 'companionCsp', 'createCompanionSecretStore', 'createCompanionWindow', 'createUpdateController'],
-      '@companion/core/react': ['CompanionView', 'ComparisonView', 'MemoryView', 'PromptCards', 'RimiComposer', 'RimiHeader', 'RimiMemory', 'RimiMessage', 'RimiModelPicker', 'RimiOutgoing', 'RimiPending', 'companionStyles', 'rimiStyles'],
+      '@companion/core/react': ['CompanionView', 'ComparisonView', 'MemoryView', 'PromptCards', 'RimiComposer', 'RimiHeader', 'RimiMemory', 'RimiMessage', 'RimiModelPicker', 'RimiOutgoing', 'RimiPending', 'companionStyles', 'rimiStyles', 'useRimiRun'],
     };
     assert.deepEqual(exports, expected[entry]);
   }

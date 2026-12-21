@@ -62,7 +62,7 @@ export class PersonalModels {
     this.current();
     return {api:!!await secrets.get(api),plan:!!planHost,linked:!!token?.access,email:token?.email,unconfirmed,models,memory:secrets.persistence==='memory'};
   }
-  async generate(provider:string, id:string, prompt:DevicePrompt) {
+  async generate(provider:string, id:string, prompt:DevicePrompt, cancel?:AbortSignal) {
     const {api,plan}=this.keys();
     let key='';
     if(provider==='device/openai') key=await this.options.secrets.get(api) ?? '';
@@ -73,6 +73,6 @@ export class PersonalModels {
       key=account.access;
     }
     this.current();
-    return inferOnDevice(prompt,provider,id,key,this.options.fetch);
+    return inferOnDevice(prompt,provider,id,key,this.options.fetch,cancel);
   }
 }
